@@ -1,0 +1,7 @@
+{
+	"objects": [
+		{"model": "data/cube.obj", "position": [-3, 0, 0], "scale": 1},
+		{"model": "data/sphere.obj", "position": [0, 0, 0], "scale": 1.2},
+		{"model": "data/cube.obj", "position": [3, 0, 0], "scale": 0.7}
+	]
+}

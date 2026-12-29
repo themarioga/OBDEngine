@@ -1,0 +1,26 @@
+newmtl crate
+Ns 20
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+map_Kd crate.png
+
+newmtl plain
+Ns 60
+Ka 1 1 1
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+
+newmtl gold
+Ns 30
+Ka 1 1 1
+Kd 0.9 0.65 0.2
+Ks 1 1 1
+
+newmtl fence
+Ns 40
+Ka 1 1 1
+Kd 0.6 0.65 0.7
+Ks 0.5 0.5 0.5
+map_d holes.png
+

@@ -21,12 +21,15 @@ NAMES = $(patsubst $(ROOT)/%.cpp,%.o,$(SRC))
 FAKE = $(addprefix $(B)/fake/,$(NAMES))
 # Real OpenGL, optimized and without video
 REAL = $(addprefix $(B)/real/,$(NAMES))
+# The one with video needs the real FFmpeg
+EXAMPLES = $(filter-out %_video,$(basename $(notdir $(wildcard $(ROOT)/examples/[0-9]*.cpp))))
 
-.PHONY: all test unit image obj bench reference clean
+.PHONY: all test unit image obj examples bench reference clean
+.SECONDARY:
 
-all: $(B)/unit $(B)/image $(B)/obj $(B)/bench
+all: $(B)/unit $(B)/image $(B)/obj $(B)/bench $(addprefix $(B)/,$(EXAMPLES))
 
-test: unit image obj
+test: unit image obj examples
 
 unit: $(B)/unit
 	@./$(B)/unit --list | xargs -P$(JOBS) -I{} ./run.sh $(B)/unit {}
@@ -36,6 +39,11 @@ image: $(B)/image
 
 obj: $(B)/obj
 	@./$(B)/obj > $(B)/obj.txt && diff -u reference/obj.txt $(B)/obj.txt && echo "ok   obj"
+
+# From their own folder, because of the paths of the data. Images in build/<example>.tga
+examples: $(addprefix $(B)/,$(EXAMPLES))
+	@mkdir -p $(ROOT)/examples/build
+	@cd $(ROOT)/examples && printf '%s\n' $(EXAMPLES) | xargs -P$(JOBS) -I{} env IMAGE=../tests/$(B)/{}.tga ../tests/run.sh ../tests/$(B)/{}
 
 # One after another: they measure time
 bench: $(B)/bench
@@ -58,6 +66,13 @@ $(B)/bench: $(REAL) $(B)/real/bench.o
 
 $(B)/obj: $(B)/real/obj.o
 	$(CXX) $^ -o $@
+
+$(addprefix $(B)/,$(EXAMPLES)): $(B)/%: $(REAL) $(B)/real/examples/%.o $(B)/real/fake/glfw.o
+	$(CXX) $^ -o $@ $(LDFLAGS) $(GL_LIBS)
+
+$(B)/real/examples/%.o: $(ROOT)/examples/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/examples -O2 -c $< -o $@
 
 $(B)/fake/gl.o: fake/gl.c fake/gl.h
 	@mkdir -p $(@D)
