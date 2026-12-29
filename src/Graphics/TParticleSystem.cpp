@@ -26,7 +26,6 @@ TParticleSystem::~TParticleSystem() {
 
 void TParticleSystem::beginDraw() {
     if (particles.empty()) return;
-    cache.flushMeshes();
 
     GLuint current = cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
     if (current != program) {
@@ -38,10 +37,10 @@ void TParticleSystem::beginDraw() {
 
     // From back to front, because they are transparent
     const glm::mat4 &view = *cache.getViewMatrix();
-    const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]), back(view[0][2], view[1][2], view[2][2]);
+    const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]);
     sorted.clear();
     for (std::vector<TParticle*>::iterator it = particles.begin(); it != particles.end(); ++it) {
-        sorted.push_back(std::make_pair(glm::dot(back, (*it)->getPosition()), *it));
+        sorted.push_back(std::make_pair(cache.getDepth((*it)->getPosition()), *it));
     }
     std::stable_sort(sorted.begin(), sorted.end(), [](const std::pair<f32, TParticle*> &a, const std::pair<f32, TParticle*> &b) {
         return a.first < b.first;
@@ -59,15 +58,38 @@ void TParticleSystem::beginDraw() {
         }
     }
 
-    glUniformMatrix4fv(viewProjectionID, 1, GL_FALSE, &cache.getViewProjectionMatrix()[0][0]);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), vertices.data(), GL_STREAM_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
+    if (cache.canQueueTransparent()) {
+        cache.queueTransparent(this, sorted[0].first, true);
+        return;
+    }
+    cache.flushMeshes();
+    drawTransparent(-INFINITY, INFINITY);
+}
+
+size_t TParticleSystem::firstAfter(f32 depth) {
+    return std::upper_bound(sorted.begin(), sorted.end(), depth, [](f32 d, const std::pair<f32, TParticle*> &p) {
+        return d < p.first;
+    }) - sorted.begin();
+}
+
+f32 TParticleSystem::nextDepth(f32 after) {
+    const size_t i = firstAfter(after);
+    return i < sorted.size() ? sorted[i].first : INFINITY;
+}
+
+void TParticleSystem::drawTransparent(f32 from, f32 to) {
+    const size_t first = firstAfter(from), last = firstAfter(to);
+    if (first >= last) return;
+    glUniformMatrix4fv(viewProjectionID, 1, GL_FALSE, &cache.getViewProjectionMatrix()[0][0]);
+
     // The scene hides them, but they do not hide anything
     glDepthMask(GL_FALSE);
     glBindVertexArray(VAO);
-    glDrawArrays(GL_TRIANGLES, 0, vertices.size());
+    glDrawArrays(GL_TRIANGLES, 6 * first, 6 * (last - first));
     glBindVertexArray(0);
     glDepthMask(GL_TRUE);
 }

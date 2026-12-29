@@ -8,6 +8,7 @@
 #include <random>
 #include <set>
 
+#include "Graphics/TParticleSystem.h"
 #include "check.h"
 
 #include <sstream>
@@ -871,12 +872,12 @@ static void sortingLimits() {
 
 	CHECK(s.draw() == 11);
 	for (int i = 0; i < 11; i++) {
-		CHECK(gl_log[i].program == (i == 3 || i == 4 ? other : normal)); // b
+		CHECK(gl_log[i].program == (i == 2 || i == 3 ? other : normal)); // b
 		CHECK(gl_log[i].lights == (i < 7 ? 1 : 2)); // c and e
 		CHECK(gl_log[i].camera[0] == (i < 9 ? 5 : 7)); // e
 	}
-	// The glass was visited first, but it is transparent
-	CHECK(std::abs(gl_log[2].diffuse[0] - 0.3f) < 0.01f && gl_log[0].diffuse[0] > 0.5f && gl_log[1].diffuse[0] > 0.5f);
+	// The glass was visited first, but it is transparent. It waits until something changes how it looks: the light
+	for (int i = 0; i < 7; i++) CHECK((std::abs(gl_log[i].diffuse[0] - 0.3f) < 0.01f) == (i == 6));
 
 	// Out of OBDEngine::draw nothing waits
 	gl_reset();
@@ -1611,6 +1612,170 @@ static void transparentOrder() {
 	s.end();
 }
 
+// Glass, billboards and particles, each one with its program, from back to front
+static void mixedOrder() {
+	Scene s;
+	s.camera->setCameraPosition(glm::vec3(0, 0, 20));
+	OBDSceneNode *bars = s.engine->createShaderedSceneNode("bars", VERTEX, FRAGMENT), *fire = s.engine->createShaderedSceneNode("fire", VERTEX, FRAGMENT);
+	OBDSceneNode *own = s.engine->createShaderedSceneNode("own", VERTEX, FRAGMENT);
+	unsigned normal = s.engine->getRegisteredShaderProgram("default")->getShaderProgram(), bar = s.engine->getRegisteredShaderProgram("bars")->getShaderProgram();
+	unsigned particle = s.engine->getRegisteredShaderProgram("fire")->getShaderProgram(), mine = s.engine->getRegisteredShaderProgram("own")->getShaderProgram();
+
+	TParticleSystem *system = new TParticleSystem();
+	TNode *p = new TNode(system);
+	fire->addChild(p);
+	OBDBillboard *b1 = s.engine->createBillboard(bars, s.engine->getRegisteredShaderProgram("bars"), glm::vec3(0, 0, 4), glm::vec2(1));
+	OBDBillboard *b2 = s.engine->createBillboard(bars, s.engine->getRegisteredShaderProgram("bars"), glm::vec3(0, 0, -4), glm::vec2(1));
+	OBDObject *near = s.engine->createObject(1, "data/glass.obj", true), *far = s.engine->createObject(2, "data/glass.obj", true);
+	OBDObject *inside = s.engine->createObject(own, 3, "data/glass.obj", true);
+	OBDObject *opaque = s.engine->createObject(own, 4, "data/cube.obj", true);
+	near->setPosition(glm::vec3(0, 0, 6));
+	far->setPosition(glm::vec3(0, 0, -6));
+
+	// Particles at -7, -5, -5, 1, 2, 5, 5.5 and 9
+	std::vector<TParticle*> particles;
+	for (f32 z : {5.0, -5.0, 9.0, 1.0, -7.0, 2.0, 5.5, -5.0}) {
+		TParticle *t = new TParticle(OBDColor(1, 1, 1, 1), OBDColor(1, 1, 1, 1), 0, 1000, glm::vec3(0, 0, z), glm::vec3(0), glm::vec3(0), glm::vec2(1), glm::vec2(1));
+		t->setPosition(glm::vec3(0, 0, z));
+		particles.push_back(t);
+	}
+	system->setParticles(particles);
+
+	struct Expected { unsigned program; int first, count; };
+	std::vector<Expected> expected = {
+		{particle, 0, 6}, {normal, 0, 0}, {particle, 6, 12}, {bar, 0, 4}, {mine, 0, 0}, {particle, 18, 12},
+		{bar, 0, 4}, {particle, 30, 12}, {normal, 0, 0}, {particle, 42, 6},
+	};
+	for (int round = 0; round < 2; round++) {
+		int draws = s.draw(), before = draws - expected.size();
+		CHECK(before == 2 && gl_log[0].program == mine && gl_log[1].program == mine && !gl_errors); // The opaque one
+		for (size_t i = 0; i < expected.size(); i++) {
+			struct gl_draw &d = gl_log[before + i];
+			CHECK(d.program == expected[i].program && d.first == expected[i].first && d.count == expected[i].count && d.lights == 1);
+		}
+	}
+
+	// Without sorting, in the order of the scene and without dividing
+	s.engine->setMeshSorting(false);
+	CHECK(s.draw() == 8);
+	s.engine->setMeshSorting(true);
+
+	// A light in the middle does not reach what was visited before
+	OBDLight *late = new OBDLight(own, OBDColor(1, 1, 1, 1), 1, 1, 1);
+	OBDObject *last = s.engine->createObject(own, 5, "data/glass.obj", true);
+	int draws = s.draw();
+	CHECK(draws == 13 && gl_log[draws - 1].lights == 2 && gl_log[draws - 1].program == mine);
+	for (int i = 0; i < draws - 1; i++) CHECK(gl_log[i].lights == 1);
+
+	delete last;
+	delete late;
+	delete opaque;
+	delete inside;
+	delete near;
+	delete far;
+	delete b1;
+	delete b2;
+	delete p;
+	delete bars;
+	delete fire;
+	delete own;
+	s.end();
+}
+
+static void copyFile(std::string from, std::string to) {
+	std::ifstream in(from, std::ios::binary);
+	std::ofstream out(to, std::ios::binary);
+	out << in.rdbuf();
+}
+
+// The pixels are only in memory while they are needed
+static void pixels() {
+	const std::string path = "build/pixels.png";
+	copyFile("data/color4.png", path);
+	ResourceIMG original;
+	original.load("data/color4.png");
+	const size_t size = original.getWidth() * original.getHeight() * original.getChannels();
+	std::string expected((char*) original.getResource(), size);
+	auto throws = [](std::function<void()> f) {
+		try { f(); } catch (OBDError&) { return true; }
+		return false;
+	};
+
+	{
+		// Read again if somebody asks for them, and kept from then on
+		ResourceIMG image;
+		image.load(path.c_str());
+		image.setGLTexture();
+		CHECK(expected == std::string((char*) image.getResource(), size));
+		std::remove(path.c_str());
+		CHECK(image.getResource());
+	}
+	CHECK(expected == std::string((char*) original.getResource(), size));
+	{
+		// Given before the texture: the pointer is still valid
+		copyFile("data/color4.png", path);
+		ResourceIMG image;
+		image.load(path.c_str());
+		unsigned char *p = image.getResource();
+		std::remove(path.c_str());
+		image.setGLTexture();
+		TCubemapTexture cube(std::vector<ResourceIMG*>(6, &image));
+		CHECK(p == image.getResource() && expected == std::string((char*) p, size));
+	}
+	{
+		// Without its file, or with another image, it cannot be read again. The texture is still there
+		copyFile("data/color4.png", path);
+		ResourceIMG image;
+		image.load(path.c_str());
+		image.setGLTexture();
+		std::remove(path.c_str());
+		CHECK(throws([&]() { image.getResource(); }));
+		int textures = gl_live(LIVE_TEXTURES);
+		CHECK(throws([&]() { TCubemapTexture cube(std::vector<ResourceIMG*>(6, &image)); }) && gl_live(LIVE_TEXTURES) == textures);
+		copyFile("data/wide.png", path);
+		CHECK(throws([&]() { image.getResource(); }));
+		copyFile("data/color4.png", path);
+		CHECK(expected == std::string((char*) image.getResource(), size));
+	}
+	std::remove(path.c_str());
+	CHECK(gl_live(LIVE_TEXTURES) == 0);
+}
+
+// Many files need a single Update
+static void manyLoads() {
+	const int files = 150;
+	for (int i = 0; i < files; i++) copyFile("data/m.mtl", "build/load" + std::to_string(i) + ".mtl");
+	{
+		ResourceManager m;
+		for (int k = 0; k < 3; k++) for (int i = 0; i < files; i++) m.loadResource("build/load" + std::to_string(i) + ".mtl", false);
+		for (int i = 0; i < 5; i++) m.loadResource("build/missing" + std::to_string(i) + ".png", false);
+		int errors = 0;
+		m.Update();
+		int loaded = 0;
+		for (int t = 0; t < 3000 && loaded < files; t++) {
+			loaded = 0;
+			for (int i = 0; i < files; i++) loaded += m.getLoadedResource("build/load" + std::to_string(i) + ".mtl") != nullptr;
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		CHECK(loaded == files);
+		// One error in each one
+		for (int t = 0; t < 300; t++) {
+			try { m.Update(); } catch (OBDError&) { errors++; }
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		CHECK(errors == 5);
+		// Nothing is left that would load it again
+		CHECK(m.releaseUnusedResources() == files);
+		m.Update();
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		CHECK(!m.getLoadedResource("build/load0.mtl"));
+		// Destroyed without waiting for the rest
+		for (int i = 0; i < files; i++) m.loadResource("build/load" + std::to_string(i) + ".mtl", false);
+		m.Update();
+	}
+	for (int i = 0; i < files; i++) std::remove(("build/load" + std::to_string(i) + ".mtl").c_str());
+}
+
 static void released() {
 	Scene s;
 	ResourceManager *r = s.engine->getResourceManager();
@@ -1858,7 +2023,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

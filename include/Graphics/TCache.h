@@ -5,6 +5,7 @@
 #include "../OBDEnums.h"
 
 class TMesh;
+class TEntity;
 
 class TCache {
     public:
@@ -201,12 +202,47 @@ class TCache {
         void queueMesh(TMesh*);
 
         /**
-         * @brief Draw the meshes that are waiting: the opaque ones grouped by material, and then the
-         * transparent ones. Must be called before anything that changes how they look (camera, lights,
-         * program) and before drawing anything else.
+         * @brief Draw the opaque meshes that are waiting, grouped by material. Must be called before changing
+         * the program and before drawing anything else.
          * 
          */
         void flushMeshes();
+
+        /**
+         * @brief Draw everything that is waiting: the opaque meshes, and the transparent entities from back to front.
+         * Must be called before anything that changes how they look (camera, lights) and before drawing anything
+         * that has to be over them.
+         * 
+         */
+        void flushAll();
+
+        /**
+         * @brief Whether a transparent entity can wait now, instead of being drawn when it is visited. Also with
+         * another program, that is remembered.
+         * 
+         */
+        bool canQueueTransparent();
+
+        /**
+         * @brief Leave a transparent entity waiting until flushAll, that calls its drawTransparent with the current
+         * program.
+         * 
+         * @param depth See getDepth
+         * @param divisible Whether other entities can be drawn among its parts. See TEntity::nextDepth
+         */
+        void queueTransparent(TEntity *, f32 depth, bool divisible = false);
+
+        /**
+         * @brief The same for a mesh
+         * 
+         */
+        void queueTransparent(TMesh *);
+
+        /**
+         * @brief Position of a point of the world along the view axis: the lowest is the farthest.
+         * 
+         */
+        f32 getDepth(glm::vec3);
 
         /**
          * @brief Set how many copies of a mesh are needed to draw them with a single call.
@@ -263,11 +299,28 @@ class TCache {
 
 		struct QueuedMesh {
 			uint64_t key;
-			f32 depth; // Only of the transparent ones, from back to front
 			u32 order;
 			TMesh *mesh;
 		};
 		std::vector<QueuedMesh> meshQueue;
+		// In the order in which they are drawn, with the current program
+		std::vector<TMesh*> meshRun;
+		void drawMeshRun();
+
+		struct Transparent {
+			f32 depth;
+			TEntity *entity;
+			TMesh *mesh; // Null if it is another entity
+			size_t program; // In transparentPrograms
+			bool divisible;
+		};
+		std::vector<Transparent> transparents;
+		// Locations of the programs that they use
+		std::vector<std::vector<GLuint>> transparentPrograms;
+		void addTransparent(Transparent);
+		void flushTransparents();
+		// Change to a program whose lights are already up to date
+		void useLocations(const std::vector<GLuint> &);
 		bool meshSorting;
 		bool drawingFrame;
 

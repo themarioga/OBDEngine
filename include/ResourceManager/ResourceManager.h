@@ -6,6 +6,7 @@
 #include "Resource.h"
 
 #include <condition_variable>
+#include <exception>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -101,8 +102,10 @@ class ResourceManager {
         // Asynchronous loading
 		i32 maxThreads;
 		std::vector<std::future<void>> tasks;
+		// What each thread does until there is nothing else in paths
+		void loadQueued();
 
-		// Protects resources and loading
+		// Protects what the threads use: resources, loading, reserved, paths, queued and errors
 		std::mutex mutex;
 		std::condition_variable loaded;
 		// Paths being loaded right now
@@ -112,6 +115,9 @@ class ResourceManager {
         // Resource types
         std::map<std::string, Resource *> resources;
         std::queue<std::string> paths;
+        std::set<std::string> queued;
+        // Of the loads in other threads, until Update throws them
+        std::queue<std::exception_ptr> errors;
         // Currently supported formats.
         std::vector<std::string> supportedFormats;
 };

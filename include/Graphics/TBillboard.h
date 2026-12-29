@@ -19,6 +19,8 @@ class TBillboard : public TEntity {
 
         void endDraw();
 
+        void drawTransparent(f32, f32);
+
         void setColor(OBDColor);
 
         void setFrontColor(OBDColor);

@@ -1,6 +1,9 @@
 #include "TCache.h"
 #include "TMesh.h"
 
+#include <cmath>
+#include <limits>
+
 // LightBuffer: the first lights, their spots, the rest of the lights and their spots
 #define SPOTS_OFFSET (sizeof(glslLight) * FIRST_LIGHTS)
 #define MORE_LIGHTS_OFFSET (SPOTS_OFFSET + sizeof(glm::vec4) * FIRST_LIGHTS)
@@ -242,8 +245,9 @@ void TCache::beginFrame() {
 }
 
 void TCache::endFrame() {
-	flushMeshes();
+	flushAll();
 	drawingFrame = false;
+	transparentPrograms.clear();
 	lights->clear();
 	spots.clear();
 
@@ -260,7 +264,7 @@ bool TCache::canQueue() {
 }
 
 void TCache::queueMesh(TMesh *m) {
-	QueuedMesh q = {m->getSortKey(), m->getDepth(), (u32) meshQueue.size(), m};
+	QueuedMesh q = {m->getSortKey(), (u32) meshQueue.size(), m};
 	meshQueue.push_back(q);
 }
 
@@ -268,23 +272,132 @@ void TCache::flushMeshes() {
 	if (meshQueue.empty()) return;
 
 	std::sort(meshQueue.begin(), meshQueue.end(), [](const QueuedMesh &a, const QueuedMesh &b) {
-		if (a.key != b.key) return a.key < b.key;
-		if (a.depth != b.depth) return a.depth < b.depth;
-		return a.order < b.order;
+		return a.key != b.key ? a.key < b.key : a.order < b.order;
 	});
+
+	meshRun.clear();
+	for (size_t i = 0; i < meshQueue.size(); i++) meshRun.push_back(meshQueue[i].mesh);
+	meshQueue.clear();
+	drawMeshRun();
+}
+
+void TCache::flushAll() {
+	flushMeshes();
+	flushTransparents();
+}
+
+bool TCache::canQueueTransparent() {
+	return meshSorting && drawingFrame;
+}
+
+f32 TCache::getDepth(glm::vec3 position) {
+	const f32 depth = (viewMatrix * glm::vec4(position, 1)).z;
+	// Without a valid position it has no order, and it cannot break the one of the rest
+	return std::isfinite(depth) ? depth : 0;
+}
+
+void TCache::queueTransparent(TEntity *e, f32 depth, bool divisible) {
+	Transparent t = {depth, e, nullptr, 0, divisible};
+	addTransparent(t);
+}
+
+void TCache::queueTransparent(TMesh *m) {
+	Transparent t = {m->getDepth(), m, m, 0, false};
+	addTransparent(t);
+}
+
+void TCache::addTransparent(Transparent t) {
+	// There are few programs, and it is usually the last one
+	size_t i = transparentPrograms.size();
+	while (i > 0 && transparentPrograms[i - 1] != parameterIDs) i--;
+	if (i == 0) {
+		transparentPrograms.push_back(parameterIDs);
+		i = transparentPrograms.size();
+	}
+	t.program = i - 1;
+	transparents.push_back(t);
+}
+
+void TCache::flushTransparents() {
+	if (transparents.empty()) return;
+
+	struct Piece {
+		f32 depth, from, to;
+		size_t index;
+	};
+	std::vector<Piece> pieces;
+	std::vector<f32> cuts;
+	const f32 infinity = std::numeric_limits<f32>::infinity();
+	for (size_t i = 0; i < transparents.size(); i++) {
+		if (transparents[i].divisible) continue;
+		Piece p = {transparents[i].depth, -infinity, infinity, i};
+		pieces.push_back(p);
+		cuts.push_back(p.depth);
+	}
+	std::sort(cuts.begin(), cuts.end());
+
+	// Divide the rest where there is something else among their parts
+	for (size_t i = 0; i < transparents.size(); i++) {
+		if (!transparents[i].divisible) continue;
+		f32 from = -infinity;
+		while (from < infinity) {
+			const f32 depth = transparents[i].entity->nextDepth(from);
+			if (depth == infinity) break;
+			std::vector<f32>::iterator cut = std::lower_bound(cuts.begin(), cuts.end(), depth);
+			Piece p = {depth, from, cut != cuts.end() ? *cut : infinity, i};
+			pieces.push_back(p);
+			from = p.to;
+		}
+	}
+	std::sort(pieces.begin(), pieces.end(), [](const Piece &a, const Piece &b) {
+		return a.depth != b.depth ? a.depth < b.depth : a.index < b.index;
+	});
+
+	const std::vector<GLuint> currentIDs = parameterIDs;
+	size_t program = transparentPrograms.size();
+	meshRun.clear();
+	for (size_t i = 0; i < pieces.size(); i++) {
+		const Transparent &t = transparents[pieces[i].index];
+		if (t.program != program) {
+			drawMeshRun();
+			program = t.program;
+			useLocations(transparentPrograms[program]);
+		}
+		// The consecutive meshes are drawn together, because there may be copies
+		if (t.mesh != nullptr) {
+			meshRun.push_back(t.mesh);
+			continue;
+		}
+		drawMeshRun();
+		t.entity->drawTransparent(pieces[i].from, pieces[i].to);
+	}
+	drawMeshRun();
+	useLocations(currentIDs);
+	transparents.clear();
+}
+
+void TCache::useLocations(const std::vector<GLuint> &ids) {
+	const GLuint previous = getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+	parameterIDs = ids;
+	const GLuint next = getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+	if (next != previous) glUseProgram(next);
+}
+
+void TCache::drawMeshRun() {
+	if (meshRun.empty()) return;
 
 	// Look for copies: consecutive meshes with the same geometry and material
 	meshGroups.clear();
 	instances.clear();
 	const bool instancing = (GLint) getID(OBDEnums::OpenGLIDs::INSTANCE_MODEL) != -1;
-	for (size_t i = 0, n; i < meshQueue.size(); i += n) {
+	for (size_t i = 0, n; i < meshRun.size(); i += n) {
 		n = 1;
 		if (!instancing) continue;
-		while (i + n < meshQueue.size() && meshQueue[i].mesh->isCopy(*meshQueue[i + n].mesh)) n++;
+		while (i + n < meshRun.size() && meshRun[i]->isCopy(*meshRun[i + n])) n++;
 		if ((i32) n < minInstances) continue;
 		MeshGroup g = {i, n, instances.size()};
 		meshGroups.push_back(g);
-		for (size_t k = i; k < i + n; k++) instances.push_back(meshQueue[k].mesh->getModelMatrix());
+		for (size_t k = i; k < i + n; k++) instances.push_back(meshRun[k]->getModelMatrix());
 	}
 
 	// The matrices of every group are sent at once
@@ -296,8 +409,8 @@ void TCache::flushMeshes() {
 
 	const TMesh *previous = nullptr;
 	std::vector<MeshGroup>::iterator group = meshGroups.begin();
-	for (size_t i = 0; i < meshQueue.size();) {
-		TMesh *m = meshQueue[i].mesh;
+	for (size_t i = 0; i < meshRun.size();) {
+		TMesh *m = meshRun[i];
 		if (group != meshGroups.end() && group->first == i) {
 			m->drawInstances(previous, group->count, group->instance);
 			i += group->count;
@@ -310,7 +423,7 @@ void TCache::flushMeshes() {
 	}
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
-	meshQueue.clear();
+	meshRun.clear();
 }
 
 bool TCache::canCull() {

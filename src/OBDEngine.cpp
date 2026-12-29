@@ -1,5 +1,7 @@
 #include "OBDEngine.h"
 
+#include <chrono>
+
 #include "ResourceManager/ResourceOBJ.h"
 #include "ResourceManager/ResourceGLSL.h"
 
@@ -282,14 +284,19 @@ void OBDEngine::loadTexture(OBDMaterial *material, OBDEnums::TextureTypes type, 
 }
 
 void OBDEngine::setLoadedTextures() {
+	// Sending an image to the GPU takes time: if many of them arrive together, the rest wait for the next frame
+	const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+	const std::chrono::milliseconds limit(4);
+	bool any = false;
 	for (std::vector<PendingTexture>::iterator it = pendingTextures.begin(); it != pendingTextures.end();) {
 		if (!it->life.expired() && it->material->getTexture(it->type) == it->previous) {
 			ResourceIMG *image = (ResourceIMG*)OBDManager->getLoadedResource(it->path);
-			if (image == nullptr) {
+			if (image == nullptr || (any && std::chrono::steady_clock::now() - start > limit)) {
 				++it;
 				continue;
 			}
 			it->material->setTexture(new OBDTexture(it->type, image));
+			any = true;
 		}
 		it = pendingTextures.erase(it);
 	}

@@ -54,7 +54,16 @@ TBillboard::~TBillboard() {
 }
 
 void TBillboard::beginDraw() {
+	// Its colors can be transparent
+	if (cache.canQueueTransparent()) {
+		cache.queueTransparent(this, cache.getDepth(position));
+		return;
+	}
 	cache.flushMeshes();
+	drawTransparent(0, 0);
+}
+
+void TBillboard::drawTransparent(f32, f32) {
 	glm::mat4 pM = *cache.getProjectionMatrix();
 	glm::mat4 vM = *cache.getViewMatrix();
 

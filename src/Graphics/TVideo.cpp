@@ -80,7 +80,7 @@ TVideo::~TVideo(){
 }
 
 void TVideo::beginDraw(){
-	cache.flushMeshes();
+	cache.flushAll();
 	if (play) advance();
 	
 	glUniformMatrix4fv(mvpID, 1, GL_FALSE, glm::value_ptr(mvp));

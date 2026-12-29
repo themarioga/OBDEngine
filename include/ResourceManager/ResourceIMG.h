@@ -44,11 +44,24 @@ class ResourceIMG : public Resource {
          */
         const char *getIdentifier();
         /**
-         * @brief Get the actual image Resource 
+         * @brief Get the pixels of the image. The engine only keeps them until they are in the GPU: then, this reads
+         * the file again. From this call on, they are kept until the resource is freed
          * 
          * @return unsigned char* 
          */
         unsigned char *getResource();
+
+        /**
+         * @brief The same, but freePixels frees them
+         * 
+         */
+        unsigned char *readPixels();
+
+        /**
+         * @brief Free the pixels, that are read again if they are needed, unless getResource has given them
+         * 
+         */
+        void freePixels();
         /**
          * @brief Get the Width of the image
          * 
@@ -75,6 +88,9 @@ class ResourceIMG : public Resource {
         GLuint getTextureID();
     private:
         unsigned char *resource;
+        // To read it again
+        std::string file;
+        bool pixelsGiven;
         // Data relative to the image
         i32 width, height, channels;
 

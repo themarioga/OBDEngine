@@ -6,6 +6,9 @@ TCubemapTexture::TCubemapTexture(std::vector<ResourceIMG *> textures) {
 		throw OBDError("una textura de cubo debe tener 6 texturas");
 	}
 
+	// This can fail, so it goes first
+	for (size_t i = 0; i < textures.size(); i++) textures[i]->readPixels();
+
 	glGenTextures(1, &textureID);
 	glBindTexture(GL_TEXTURE_CUBE_MAP, textureID);
 	
@@ -33,15 +36,17 @@ TCubemapTexture::TCubemapTexture(std::vector<ResourceIMG *> textures) {
 
 	for (int i = 0; i < textures.size(); i++){
 		if (textures[i]->getChannels() == 1)
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RED, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RED, GL_UNSIGNED_BYTE, textures[i]->getResource());
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RED, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RED, GL_UNSIGNED_BYTE, textures[i]->readPixels());
 		else if (textures[i]->getChannels() == 2)
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RG, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RG, GL_UNSIGNED_BYTE, textures[i]->getResource());
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RG, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RG, GL_UNSIGNED_BYTE, textures[i]->readPixels());
 		else if (textures[i]->getChannels() == 3)
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RGB, GL_UNSIGNED_BYTE, textures[i]->getResource());
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RGB, GL_UNSIGNED_BYTE, textures[i]->readPixels());
 		else if (textures[i]->getChannels() == 4)
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGBA, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RGBA, GL_UNSIGNED_BYTE, textures[i]->getResource());
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGBA, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RGBA, GL_UNSIGNED_BYTE, textures[i]->readPixels());
 	}
 	
+	for (size_t i = 0; i < textures.size(); i++) textures[i]->freePixels();
+
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
 }
 

@@ -6,6 +6,7 @@
 ResourceIMG::ResourceIMG() {
 	resource = nullptr;
 	glTextureSet = false;
+	pixelsGiven = false;
 }
 
 ResourceIMG::~ResourceIMG() {
@@ -21,11 +22,35 @@ void ResourceIMG::load(const char *path) {
     if (!resource) {
         throw OBDError(std::string("no se pudo leer la imagen '") + path + "'");
     } 
+    file = path;
+}
+
+unsigned char *ResourceIMG::readPixels() {
+	if (resource != nullptr || file.empty()) return resource;
+
+	i32 w, h, c;
+	resource = stbi_load(file.c_str(), &w, &h, &c, STBI_default);
+	if (resource == nullptr) throw OBDError("no se pudo volver a leer la imagen '" + file + "'");
+	if (w != width || h != height || c != channels) {
+		stbi_image_free(resource);
+		resource = nullptr;
+		throw OBDError("la imagen '" + file + "' ha cambiado desde que se cargó");
+	}
+	return resource;
+}
+
+void ResourceIMG::freePixels() {
+	// Without a file they could not be read again
+	if (pixelsGiven || file.empty()) return;
+	stbi_image_free(resource);
+	resource = nullptr;
 }
 
 void ResourceIMG::release() {
     stbi_image_free(resource);
 	resource = nullptr;
+	file.clear();
+	pixelsGiven = false;
 
 	if (glTextureSet) glDeleteTextures(1, &textureID);
 	glTextureSet = false;
@@ -33,6 +58,7 @@ void ResourceIMG::release() {
 
 void ResourceIMG::setGLTexture(){
 	if (!glTextureSet){
+		readPixels();
 		glGenTextures(1, &textureID);
 		glBindTexture(GL_TEXTURE_2D, textureID);
 		
@@ -69,6 +95,7 @@ void ResourceIMG::setGLTexture(){
 		glBindTexture(GL_TEXTURE_2D, 0);
 
 		glTextureSet = true;
+		freePixels();
 	}
 }
 
@@ -81,6 +108,8 @@ const char *ResourceIMG::getIdentifier() {
 }
 
 unsigned char *ResourceIMG::getResource() {
+	readPixels();
+	pixelsGiven = true;
     return resource;
 }
 

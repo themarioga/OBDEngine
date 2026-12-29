@@ -27,7 +27,7 @@ TCamera::~TCamera() {
 }
 
 void TCamera::beginDraw() {
-    cache.flushMeshes();
+    cache.flushAll();
     if (following && windowSize != cache.getScreenSize()) recalculateSides();
     cache.setProjectionMatrix(pMat);
     cache.setViewMatrix(vMat);

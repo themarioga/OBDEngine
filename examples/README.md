@@ -47,6 +47,7 @@ sudo apt install g++ make libglfw3-dev libgl-dev libglm-dev nlohmann-json3-dev \
 - **Transformaciones:** cada entidad se escala, gira y se mueve, en ese orden, y después se le aplica lo mismo de su nodo de escena. Ver `02_transforms`.
 - **Shaders propios:** `fragmentShader.glsl` espera la posición y la normal en coordenadas del mundo. Si tienes una copia antigua de `vertexShader.glsl`, actualízala a la vez.
 - **Errores:** si falta un fichero o un shader no compila, el motor lanza `OBDError`. Si no se captura, el programa termina. Las cargas en otro hilo lo lanzan desde `draw()`. Ver `13_resources`.
+- **Transparencias:** lo que tiene textura alfa, las partículas y los `OBDBillboard` se dibujan después de lo opaco, de atrás adelante. Una imagen o un vídeo van encima de lo que hay antes en la escena.
 - **Selección:** la caja de cada objeto lo sigue siempre, y el rayo va en coordenadas del mundo. Ver `08_picking`.
 - **Tamaño de la ventana:** cuando cambie, llama a `setWindowSize` con el tamaño en píxeles; las cámaras, las imágenes y el viewport se adaptan. Ver `01_hello`.
 

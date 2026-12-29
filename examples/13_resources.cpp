@@ -64,7 +64,7 @@ int main() {
 		// The scene keeps moving in the meantime
 		for (OBDObject *o : objects) o->rotate(glm::vec3(0, 1, 0), 60 * example.delta);
 
-		// nullptr until it is ready. getResource would ask for it again each time
+		// nullptr until it is ready. getResource would ask for it if it was not loading
 		if (loading && resources->getLoadedResource(BIG_MODEL) != nullptr) {
 			loading = false;
 			std::cout << "Loaded after " << example.time << " s" << std::endl;

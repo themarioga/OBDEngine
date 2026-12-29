@@ -17,7 +17,8 @@ OBDSkybox::~OBDSkybox() {
 
 void OBDSkybox::setTexture(std::vector<ResourceIMG *> textures) {
     TSkybox* s = (TSkybox*) skyboxNode -> getEntity();
-	delete texture;
+	TCubemapTexture *previous = texture;
 	texture = new TCubemapTexture(textures);
+	delete previous;
     s -> setTexture(texture);
 }

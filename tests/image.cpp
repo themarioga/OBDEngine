@@ -176,6 +176,25 @@ static void glasses() {
 	look(glm::vec3(0, 2, 10), glm::vec3(0, 0, 0));
 }
 
+// Behind the glass: another one with its own shader, a bar, fire on both sides and the sky
+static void behindGlass() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
+	object("data/glass.obj", glm::vec3(0, 0, 3), glm::vec3(0), glm::vec3(3, 1.5, 0.1));
+	OBDSceneNode *own = engine->createShaderedSceneNode("own", ownVertexShader, SHADERS "fragmentShader.glsl");
+	object(own, "data/glass.obj", glm::vec3(-2, 0, -2), glm::vec3(0, 45, 0))->getMaterial("glass")->setDiffuseColor(OBDColor(1, 0.3, 0.3, 1));
+	OBDSceneNode *sky = engine->createShaderedSceneNode("sky", SHADERS "vertexShaderSkybox.glsl", SHADERS "fragmentShaderSkybox.glsl");
+	engine->createSkybox(sky, engine->getRegisteredShaderProgram("sky"), std::vector<std::string>(6, "data/sky.png"));
+	OBDSceneNode *bars = engine->createShaderedSceneNode("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
+	OBDBillboard *bar = engine->createBillboard(bars, engine->getRegisteredShaderProgram("bars"), glm::vec3(0, 1, 0), glm::vec2(2, 0.4));
+	bar->setColor(OBDColor(0.2, 0.2, 0.2, 1));
+	bar->setFrontWidth(0.6);
+	OBDSceneNode *fire = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
+	OBDParticleSystem *p = engine->createParticleSystem(fire, glm::vec3(3, 0, -4));
+	p->createPointEmitter(glm::vec3(-0.0015, 0, 0.005), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 1, glm::vec2(0.6, 0.6));
+	for (int i = 0; i < 100; i++) p->update(20);
+	look(glm::vec3(0, 2, 10), glm::vec3(0, 0, 0));
+}
+
 // More lights than the first shader accepted: a grid of points and two rows of spots
 static void manyLights() {
 	object("data/cube.obj", glm::vec3(0, -1, 0), glm::vec3(0), glm::vec3(8, 0.5, 6));
@@ -275,7 +294,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
 		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles}, {"spots", spots},
-		{"glasses", glasses}, {"manyLights", manyLights},
+		{"glasses", glasses}, {"manyLights", manyLights}, {"behindGlass", behindGlass},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
@@ -323,7 +342,7 @@ int main(int argc, char **argv) {
 		if (different) printf("%d different pixels\n", different);
 		if (different > MAX_DIFFERENT_PIXELS) save("build/" + test + ".tga", p);
 		CHECK(different <= MAX_DIFFERENT_PIXELS);
-		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses");
+		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses" || name == "behindGlass");
 	}
 	PASS();
 }

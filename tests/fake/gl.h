@@ -18,7 +18,9 @@ extern int gl_mipmaps_after_upload;
 
 // State of each draw call
 struct gl_draw { unsigned program, vao; int lights; // Of its program
-	 float diffuse[4], camera[3], model[16]; };
+	 float diffuse[4], camera[3], model[16];
+	 int first, count; // Only of glDrawArrays, without the rest
+	 };
 extern struct gl_draw gl_log[4096];
 extern int gl_material_binds;
 extern int gl_block_size;       // Of the uniform blocks of the new programs

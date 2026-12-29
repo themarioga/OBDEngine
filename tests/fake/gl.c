@@ -183,7 +183,15 @@ void glDrawElementsInstanced(unsigned mode, int count, unsigned type, const void
 	gl_draws -= instances - 1;
 	gl_calls -= instances - 1;
 }
-void glDrawArrays(void) { gl_calls++; gl_draws++; }
+void glDrawArrays(unsigned mode, int first, int count) {
+	struct gl_draw d = {program, vao, light_amounts[program]};
+	d.first = first;
+	d.count = count;
+	if (gl_objects < 4096) gl_log[gl_objects] = d;
+	gl_objects++;
+	gl_calls++;
+	gl_draws++;
+}
 
 #define COUNTED(name) void name(void) { gl_calls++; }
 COUNTED(glActiveTexture)

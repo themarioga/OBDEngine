@@ -52,7 +52,8 @@ void TMesh::beginDraw() {
 	refreshMaterial();
 
 	// Draw it later, next to the ones with the same material
-	if (cache.canQueue()) cache.queueMesh(this);
+	if (textures.alphaTexture == 1 && cache.canQueueTransparent()) cache.queueTransparent(this);
+	else if (cache.canQueue()) cache.queueMesh(this);
 	else draw(nullptr);
 }
 
@@ -194,11 +195,6 @@ static uint64_t hash(const void *data, size_t size) {
 }
 
 void TMesh::refreshSortKey() {
-	// Transparent meshes go last and are only sorted by their depth, so all of them have the same key
-	if (textures.alphaTexture == 1) {
-		sortKey = 1ull << 63;
-		return;
-	}
 	// 15 bits for the textures, 24 for the material and 24 for the geometry. Two different materials
 	// can have the same key, but they are compared by value before drawing
 	sortKey = (hash(textureIDs, sizeof(textureIDs)) & 0x7FFF) << 48
@@ -225,7 +221,6 @@ uint64_t TMesh::getSortKey() const {
 }
 
 f32 TMesh::getDepth() const {
-	if (textures.alphaTexture != 1) return 0;
 	const glm::vec3 center = mesh->hasBounds ? 0.5f * (mesh->aabbMin + mesh->aabbMax) : glm::vec3(0);
 	const f32 depth = (MV * glm::vec4(center, 1)).z;
 	// Without a valid position it has no order, and it cannot break the one of the rest

@@ -44,6 +44,10 @@ class TParticleSystem : public TEntity {
          */
         std::vector<TParticle*> &getParticles();
 
+        void drawTransparent(f32 from, f32 to);
+
+        f32 nextDepth(f32 after);
+
     private:
         //Particles of the particle system.
         std::vector<TParticle*> particles;
@@ -55,7 +59,9 @@ class TParticleSystem : public TEntity {
             glm::vec2 uv;
         };
         std::vector<Vertex> vertices;
+        // With their depth, from back to front
         std::vector<std::pair<f32, TParticle*>> sorted;
+        size_t firstAfter(f32 depth);
 
         GLuint VAO;
         GLuint VBO;

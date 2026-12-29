@@ -17,7 +17,12 @@ ResourceManager::ResourceManager() {
 }
 
 ResourceManager::~ResourceManager() {
-	// The loads in progress use this object
+	// The loads in progress use this object, and the rest are not needed
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		paths = std::queue<std::string>();
+		queued.clear();
+	}
 	for (std::vector<std::future<void>>::iterator it = tasks.begin(); it != tasks.end(); ++it) {
 		it->wait();
 	}
@@ -30,24 +35,45 @@ ResourceManager::~ResourceManager() {
 }
 
 void ResourceManager::Update() {
-	// Discard the finished loads
+	// Discard the threads that did not find anything else to load
 	for (std::vector<std::future<void>>::iterator it = tasks.begin(); it != tasks.end();) {
-		if (it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-			std::future<void> task = std::move(*it);
-			it = tasks.erase(it);
-			task.get();
-		} else {
-			++it;
-		}
+		if (it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) it = tasks.erase(it);
+		else ++it;
 	}
 
-	if ((i32) tasks.size() < maxThreads && paths.size()){
-		std::string path = paths.front();
-		paths.pop();
-		tasks.push_back(std::async(std::launch::async, [this, path](){
+	size_t pending;
+	std::exception_ptr error;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		pending = paths.size();
+		if (!errors.empty()) {
+			error = errors.front();
+			errors.pop();
+		}
+	}
+	for (; pending > 0 && (i32) tasks.size() < maxThreads; pending--) {
+		tasks.push_back(std::async(std::launch::async, [this](){ loadQueued(); }));
+	}
+	if (error) std::rethrow_exception(error);
+}
+
+void ResourceManager::loadQueued() {
+	while (true) {
+		std::string path;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			if (paths.empty()) return;
+			path = paths.front();
+			paths.pop();
+			queued.erase(path);
+		}
+		try {
 			load(path);
-			//std::cout << "Se ha cargado asincronamente: " << path << std::endl;
-		}));
+		} catch (...) {
+			// Update throws it in the main thread
+			std::lock_guard<std::mutex> lock(mutex);
+			errors.push(std::current_exception());
+		}
 	}
 }
 
@@ -103,6 +129,9 @@ Resource *ResourceManager::createResource(std::string path) {
 void ResourceManager::push(std::string path) {
 	// Threads available, push a new one to load  resource asynchronously
 	if (maxThreads > 0){
+		std::lock_guard<std::mutex> lock(mutex);
+		// Once is enough
+		if (resources.count(path) || loading.count(path) || !queued.insert(path).second) return;
 		paths.push(path);
 	} else {
 		load(path);
@@ -162,7 +191,9 @@ bool ResourceManager::releaseResource(std::string path) {
 		resources.erase(it);
 	}
 
-	// It may have been asked for several times: the ones that are left would load it again
+	// If it was also waiting to be loaded in another thread, it would be loaded again
+	std::lock_guard<std::mutex> lock(mutex);
+	if (queued.erase(path) == 0) return true;
 	std::queue<std::string> others;
 	for (; !paths.empty(); paths.pop()) {
 		if (paths.front() != path) others.push(paths.front());

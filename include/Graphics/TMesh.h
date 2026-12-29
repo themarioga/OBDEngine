@@ -94,8 +94,7 @@ class TMesh : public TEntity {
         uint64_t getSortKey() const;
 
         /**
-         * @brief Position of its center along the view axis in the last visit, if it is transparent: the lowest is the
-         * farthest. 0 for the opaque ones, that do not need an order
+         * @brief Position of its center along the view axis in the last visit: the lowest is the farthest.
          * 
          */
         f32 getDepth() const;
