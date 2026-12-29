@@ -49,7 +49,7 @@ void TerTerrain::setHeightsFromTexture(const char *path, float y_offset, float y
 	float max_h = 0;
 	for (int x = 0; x < this->width; x++) {
 		for (int z = 0; z < this->depth; z++) {
-			float h = pixels[(x * step) + (this->width * z)];
+			float h = pixels[(x * step) + (i_w * z * step)];
 
 			/* Normalize height to [-1, 1] */ 
 			h = h / 127.5 - 1.0f;
@@ -118,19 +118,20 @@ void TerTerrain::buildMesh(){
 	* terrain. */
 
 	index = 0;
-	for(int z = 0; z < (this->depth - 1); z++){
-		for(int x = 0; x < this->width; x++){
+	/* The vertex (x, z) is the number x * depth + z */
+	for(int x = 0; x < (this->width - 1); x++){
+		for(int z = 0; z < this->depth; z++){
 			/* right */
-			if(x != this->width - 1){
-				this->indices[index++] = x + (z * this->width);
-				this->indices[index++] = x + 1 + (z * this->width);
-				this->indices[index++] = x + ((z + 1) * this->width);
+			if(z != this->depth - 1){
+				this->indices[index++] = z + (x * this->depth);
+				this->indices[index++] = z + 1 + (x * this->depth);
+				this->indices[index++] = z + ((x + 1) * this->depth);
 			}
 			/* left */
-			if(x != 0){
-				this->indices[index++] = x + (z * this->width);
-				this->indices[index++] = x + ((z + 1) * this->width);
-				this->indices[index++] = (x - 1) + ((z + 1) * this->width);
+			if(z != 0){
+				this->indices[index++] = z + (x * this->depth);
+				this->indices[index++] = z + ((x + 1) * this->depth);
+				this->indices[index++] = (z - 1) + ((x + 1) * this->depth);
 			}
 		}
 	}
@@ -170,9 +171,9 @@ glm::vec3 TerTerrain::calculate_normal(unsigned int x, unsigned int z) {
 	if (z >= this->depth-1) z = this->depth-2;
 	float hl = TERRAIN(this, x - 1, z);
 	float hr = TERRAIN(this, x + 1, z);
-	float hd = TERRAIN(this, x, z + 1); /* Terrain expands towards -Z */
+	float hd = TERRAIN(this, x, z + 1); /* Terrain expands towards +Z */
 	float hu = TERRAIN(this, x, z - 1);
-	glm::vec3 n = glm::vec3(hl - hr, 2.0f, hd - hu);
+	glm::vec3 n = glm::vec3(hl - hr, 2.0f, hu - hd);
 	float m = ter_util_vec3_module(n, 1, 1, 1);
 	if (m > 0) {
 		n.x /= m;

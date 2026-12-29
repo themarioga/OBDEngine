@@ -22,7 +22,10 @@ TShader::TShader(ResourceGLSL *s) {
     if (shaderInfoLogLength > 0) {
         std::vector<char> shaderErrorMessage(shaderInfoLogLength+1);
         glGetShaderInfoLog(shaderID, shaderInfoLogLength, NULL, &shaderErrorMessage[0]);
-        std::cerr << "Error: " << &shaderErrorMessage[0] << std::endl;
+        std::cerr << (shaderResult == GL_TRUE ? "Aviso: " : "Error: ") << &shaderErrorMessage[0] << std::endl;
+    }
+    if (shaderResult != GL_TRUE) {
+        std::cerr << "Error: no se pudo compilar el shader" << std::endl;
         exit(0);
     }
 }

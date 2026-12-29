@@ -30,7 +30,6 @@ int main() {
 	// turns around it because of its own rotation
 	OBDSceneNode *group = engine->createSceneNode();
 	group->setPosition(glm::vec3(3.5, 0, 0));
-	group->setScale(glm::vec3(1, 1, 1));
 	std::vector<OBDObject*> satellites;
 	for (int i = 0; i < 6; i++) {
 		OBDObject *o = engine->createObject(group, 1 + i, "data/sphere.obj", true);
@@ -40,14 +39,11 @@ int main() {
 	}
 
 	bool visible = true;
-	f32 size = 1;
 	while (example.running()) {
 		center->rotate(glm::vec3(0, 1, 0), 40 * example.delta);
 
-		// scale() multiplies the current scale. setScale() is only right the first time it is called
-		f32 newSize = 1 + 0.3 * std::sin(2 * example.time);
-		center->scale(glm::vec3(newSize / size));
-		size = newSize;
+		// setScale() replaces the current scale, and scale() multiplies it
+		center->setScale(glm::vec3(1 + 0.3 * std::sin(2 * example.time)));
 
 		for (OBDObject *o : satellites) o->rotate(glm::vec3(0, 1, 0), 50 * example.delta);
 

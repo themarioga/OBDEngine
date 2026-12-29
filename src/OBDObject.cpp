@@ -16,8 +16,7 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
 		tmp->aabbMin = it->second->aabbMin;
 		tmp->aabbMax = it->second->aabbMax;
 
-		OBDMaterial *tempMat = new OBDMaterial(mtl, it->second->defaultMaterialName);
-		ownedMaterials.push_back(tempMat);
+		OBDMaterial *tempMat = createMaterial(mtl, it->second->defaultMaterialName);
 
         OBDMesh *tempMesh = new OBDMesh(tmp, tempMat);
 		tempMesh->setMaterialName(it->second->defaultMaterialName);
@@ -27,7 +26,6 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
         scaleNode->addChild(tempMesh->getFirstNode());
 
         meshes->insert(std::pair<std::string, OBDMesh*>(it->second->name, tempMesh));
-        materials->insert(std::pair<std::string, OBDMaterial*>(it->second->defaultMaterialName, tempMat));
     }
 
 	ID = id;
@@ -58,6 +56,16 @@ OBDObject::~OBDObject() {
 	ownedMaterials.clear();
 	
 	if (parent != nullptr && ID) parent -> removeBoundingBox(ID);
+}
+
+OBDMaterial *OBDObject::createMaterial(ResourceMTL *mtl, std::string name) {
+	std::map<std::string, OBDMaterial*>::iterator it = materials->find(name);
+	if (it != materials->end()) return it->second;
+
+	OBDMaterial *material = new OBDMaterial(mtl, name);
+	ownedMaterials.push_back(material);
+	materials->insert(std::pair<std::string, OBDMaterial*>(name, material));
+	return material;
 }
 
 void OBDObject::refreshBoundingBox() {
@@ -98,10 +106,7 @@ void OBDObject::setMaterials(ResourceMTL *mtl) {
 
 	//Create new materials
     for (std::map<std::string, OBDMesh*>::iterator it = meshes->begin(); it != meshes->end(); ++it) {
-		OBDMaterial *tempMat = new OBDMaterial(mtl, it->second->getMaterialName());
-		ownedMaterials.push_back(tempMat);
-        it->second->setMaterial(tempMat);
-        materials->insert(std::pair<std::string, OBDMaterial*>(it->second->getMaterialName(), tempMat));
+        it->second->setMaterial(createMaterial(mtl, it->second->getMaterialName()));
     }
 
 	//Delete previous materials, now that no mesh uses them

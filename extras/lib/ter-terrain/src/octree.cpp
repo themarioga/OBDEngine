@@ -68,32 +68,21 @@ Output: bool of whether there is intersection.
 Link: https://www.cs.utah.edu/~awilliam/box/box.pdf
 */
 bool RayBox(const glm::vec3 & source, const glm::vec3 & dir, double low_t, double high_t, const array<glm::vec3, 2> & box) {
-	glm::vec3 inv_dir = glm::vec3(1 / dir[0], 1 / dir[1], 1 / dir[2]);
-	array<unsigned int, 3> sign;
-	sign[0] = inv_dir[0] < 0;
-	sign[1] = inv_dir[1] < 0;
-	sign[2] = inv_dir[2] < 0;
-	double tmin, tmax, tymin, tymax, tzmin, tzmax;
-	tmin = (box[sign[0]][0] - source[0]) * inv_dir[0];
-	tmax = (box[1 - sign[0]][0] - source[0]) * inv_dir[0];
-	tymin = (box[sign[1]][1] - source[1]) * inv_dir[1];
-	tymax = (box[1 - sign[1]][1] - source[1]) * inv_dir[1];
-	if ((tmin > tymax) || (tymin > tmax)){
-		return false;
+	double tmin = -DBL_MAX, tmax = DBL_MAX;
+	for (int i = 0; i < 3; ++i) {
+		if (dir[i] == 0) {
+			//Parallel to these two sides: it is always between them or never. Dividing would give 0 * infinity
+			if (source[i] < box[0][i] || source[i] > box[1][i]) return false;
+			continue;
+		}
+		float inv_dir = 1 / dir[i];
+		double t0 = (box[0][i] - source[i]) * inv_dir;
+		double t1 = (box[1][i] - source[i]) * inv_dir;
+		if (t0 > t1) swap(t0, t1);
+		if (t0 > tmin) tmin = t0;
+		if (t1 < tmax) tmax = t1;
+		if (tmin > tmax) return false;
 	}
-	if (tymin > tmin)
-		tmin = tymin;
-	if (tymax < tmax)
-		tmax = tymax;
-	tzmin = (box[sign[2]][2] - source[2]) * inv_dir[2];
-	tzmax = (box[1 - sign[2]][2] - source[2]) * inv_dir[2];
-	if ((tmin > tzmax) || (tzmin > tmax)){
-		return false;
-	}
-	if (tzmin > tmin)
-		tmin = tzmin;
-	if (tzmax < tmax)
-		tmax = tzmax;
 	return ((tmin < high_t) && (tmax > low_t));
 }
 

@@ -106,6 +106,9 @@ class OBDObject : public OBDEntity {
         std::map<std::string, OBDMesh*> *meshes;
         std::map<std::string, OBDMaterial*> *materials;
 
+		// The meshes with the same material name share it
+		OBDMaterial *createMaterial(ResourceMTL *, std::string);
+
 		// Materials created by this object
 		std::vector<OBDMaterial*> ownedMaterials;
 		

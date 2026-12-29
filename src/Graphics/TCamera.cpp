@@ -11,6 +11,9 @@ TCamera::TCamera(OBDEnums::CameraProjection projectionMode, f32 n, f32 f, f32 t,
 
 	projection = projectionMode;
 
+	cameraPosition = glm::vec3(0, 0, 0);
+	targetPosition = glm::vec3(0, 0, -1);
+
     recalculateProjectionMatrix();
 
     recalculateViewMatrix();

@@ -53,9 +53,9 @@ class OBDEntity {
         virtual void setPosition(glm::vec3 p);
 
         /**
-         * @brief Set the Rotation
+         * @brief Set the Rotation, replacing the previous one
          * 
-         * @param r 
+         * @param r degrees around X, Y and Z
          */
         virtual void setRotation(glm::vec3 r);
 
@@ -81,7 +81,7 @@ class OBDEntity {
 		virtual glm::vec3 getPosition();
 
 		/**
-		 * @brief Get the Rotation object
+		 * @brief Get the Rotation, in the degrees around X, Y and Z that setRotation expects
 		 * 
 		 * @return glm::vec3 
 		 */

@@ -53,3 +53,7 @@ f32 OBDBillboard::getFrontWidth() {
     TBillboard* aux = (TBillboard*)(billboardNode -> getEntity());
     return aux -> getFrontWidth();
 }
+
+TNode *OBDBillboard::getNode() {
+    return billboardNode;
+}

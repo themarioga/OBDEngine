@@ -45,6 +45,14 @@ static void checkGrid(int n) {
 	printf("grid of %zu vertices: right\n", m.Vertices.size());
 }
 
+// The faces with more than three corners are divided into triangles
+static void checkPolygons() {
+	objl::Loader loader;
+	CHECK(loader.LoadFile("data/shared.obj") && loader.LoadedMeshes.size() == 2);
+	const std::vector<std::vector<unsigned>> expected = {{0, 1, 2, 0, 2, 3, 0, 1, 2}, {0, 1, 2, 0, 2, 3, 0, 3, 4}};
+	for (int i = 0; i < 2; i++) CHECK(loader.LoadedMeshes[i].Indices == expected[i]);
+}
+
 int main() {
 	START();
 	summary("m", "data/m.obj");
@@ -53,6 +61,7 @@ int main() {
 	writeGrid("build/grid.obj", 100);
 	summary("grid", "build/grid.obj");
 	summary("zeros", "data/zeros.obj"); // 0 and -0 are the same vertex
+	checkPolygons();
 	checkGrid(250);
 	checkGrid(300); // More than 65536 vertices
 	PASS();

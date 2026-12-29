@@ -22,6 +22,7 @@ struct gl_draw { unsigned program, vao; int lights; // Of its program
 extern struct gl_draw gl_log[4096];
 extern int gl_material_binds;
 extern int gl_instancing;       // Whether the new programs have the attribute instanceModel
+extern int gl_info_log;         // Length of the messages of the compiler, which are only warnings
 extern int gl_objects;          // Meshes drawn: more than gl_draws if there are instances
 
 int gl_enabled(void);           // Columns of instanceModel left enabled in any VAO

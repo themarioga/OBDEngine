@@ -106,6 +106,15 @@ TMesh *OBDTerrain::getTerrainMesh() {
 	return t;
 }
 
+// The octree returns every point of the line in the terrain, without any order
+static glm::vec3 closest(const std::vector<glm::vec3> &points, glm::vec3 start) {
+	glm::vec3 best = points[0];
+	for (size_t i = 1; i < points.size(); i++) {
+		if (glm::distance(points[i], start) < glm::distance(best, start)) best = points[i];
+	}
+	return best;
+}
+
 f32 OBDTerrain::getY(f32 x, f32 z) {
 	OBDLine line;
 	line.start = inverse_model_matrix * glm::vec4(glm::vec3(x+EPSILON, -10000, z+EPSILON), 1); //ToDo: Revisar
@@ -115,7 +124,7 @@ f32 OBDTerrain::getY(f32 x, f32 z) {
 	std::vector<glm::vec3> res = octree->query(line.start, world_dir);
 
 	if (res.size() > 0) {
-		glm::vec4 r(res[0], 1);
+		glm::vec4 r(closest(res, line.start), 1);
 		r = model_matrix * r;
 		return r.y;
 	}
@@ -131,7 +140,7 @@ glm::vec3 OBDTerrain::getRayCollision(OBDLine line) {
 	std::vector<glm::vec3> res = octree->query(line.start, world_dir);
 	
 	if (res.size() > 0) {
-		glm::vec4 r(res[0], 1);
+		glm::vec4 r(closest(res, line.start), 1);
 		r = model_matrix * r;
 		return r;
 	}

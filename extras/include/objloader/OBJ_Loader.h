@@ -608,12 +608,24 @@ namespace NAMESPACE
 					else 
 					{
 						// Add Vertices
+						unsigned int first = 0, previous = 0;
 						for (int i = 0; i < int(vVerts.size()); i++) {
 							// If it is already there, emplace returns the existing one
 							auto it = VertexIndices.emplace(vVerts[i], (unsigned int)Vertices.size());
 							if (it.second)
 								Vertices.push_back(vVerts[i]);
-							Indices.push_back(it.first->second);
+							unsigned int current = it.first->second;
+
+							// A face with more than three corners is a fan of triangles from the first one.
+							// It has to be convex
+							if (i == 0)
+								first = current;
+							else if (i >= 2) {
+								Indices.push_back(first);
+								Indices.push_back(previous);
+								Indices.push_back(current);
+							}
+							previous = current;
 						}
 					}
 				}

@@ -193,6 +193,145 @@ static void video() {
 
 // ---- Materials and textures --------------------------------------------------------------------
 
+// getY gives the height of the pixels, whatever the shape of the image and the step
+static void terrainHeights() {
+	Scene s;
+	ResourceIMG image;
+	image.load("data/wide.png");
+	const int w = image.getWidth(), h = image.getHeight();
+	CHECK(w == 40 && h == 20 && image.getChannels() == 1);
+	for (int step = 1; step <= 2; step++) {
+		OBDTerrain *t = s.engine->createTerrain("data/wide.png", 1, 3, step);
+		for (int x = 1; x < w / step - 1; x++) for (int z = 1; z < h / step - 1; z++) {
+			f32 expected = image.getResource()[z * step * w + x * step] / 127.5f * 3;
+			CHECK(std::abs(t->getY(x, z) - expected) < 0.01);
+		}
+		delete t;
+	}
+	s.end();
+}
+
+static void terrainRays() {
+	Scene s;
+	OBDTerrain *t = s.engine->createTerrain("data/wide.png", 1, 3, 1);
+	int hits = 0;
+	for (int i = 0; i < 200; i++) {
+		// Almost horizontal, so they cross several hills
+		OBDLine ray;
+		ray.start = glm::vec3(-5, 7 + 0.01 * i, 2.3 + 0.07 * i);
+		ray.end = glm::vec3(45, 0.02 * i, 9.7);
+		glm::vec3 p = t->getRayCollision(ray);
+		if (p == glm::vec3(0)) continue;
+		hits++;
+		CHECK(std::abs(p.y - t->getY(p.x, p.z)) < 0.05);
+		// Nothing before it
+		for (f32 k = 0; k < 0.98; k += 0.01) {
+			glm::vec3 q = glm::mix(ray.start, p, k);
+			if (q.x > 0.1 && q.x < 38.9 && q.z > 0.1 && q.z < 18.9) CHECK(q.y > t->getY(q.x, q.z) - 0.05);
+		}
+	}
+	CHECK(hits > 100);
+
+	// Parallel to an axis and exactly over the lines of the mesh
+	for (int x = 1; x < 39; x++) {
+		OBDLine ray;
+		ray.start = glm::vec3(x, 30, 40);
+		ray.end = glm::vec3(x, -10, 0);
+		glm::vec3 p = t->getRayCollision(ray);
+		CHECK(p != glm::vec3(0) && p.x == x);
+	}
+	delete t;
+	s.end();
+}
+
+// What is set is what is read, and the last call wins
+static void transformations() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode(), *m = s.engine->createSceneNode();
+	auto matrix = [](TNode *node) { return ((TTransform*) node->getEntity())->getMatrix(); };
+	auto rotation = [&](OBDSceneNode *node) { return matrix(node->getFirstNode()); };
+	auto same = [](glm::mat4 a, glm::mat4 b) {
+		for (int i = 0; i < 4; i++) if (glm::distance(a[i], b[i]) > 1e-4) return false;
+		return true;
+	};
+
+	CHECK(n->getScale() == glm::vec3(1) && n->getRotation() == glm::vec3(0) && n->getActive());
+	n->scale(glm::vec3(2, 3, 4));
+	n->scale(glm::vec3(2));
+	CHECK(n->getScale() == glm::vec3(4, 6, 8));
+	n->setScale(glm::vec3(5));
+	n->setScale(glm::vec3(1, 2, 3));
+	CHECK(n->getScale() == glm::vec3(1, 2, 3));
+	CHECK(same(matrix(n->getLastNode()), glm::scale(glm::mat4(1), glm::vec3(1, 2, 3))));
+
+	m->setRotation(glm::vec3(10, 20, 30));
+	n->rotate(glm::vec3(0, 1, 0), 50);
+	n->setRotation(glm::vec3(70, -40, 5));
+	n->setRotation(glm::vec3(10, 20, 30));
+	CHECK(same(rotation(n), rotation(m)) && n->getRotation() == glm::vec3(10, 20, 30));
+
+	// The angles read after rotate() give the same rotation
+	for (int i = 0; i < 50; i++) {
+		n->rotate(glm::normalize(glm::vec3(std::sin(i), 1, std::cos(3 * i))), 25 * i);
+		m->setRotation(n->getRotation());
+		CHECK(same(rotation(n), rotation(m)));
+	}
+	for (int sign = -1; sign <= 1; sign += 2) {
+		n->setRotation(glm::vec3(30, 0, 0));
+		n->rotate(glm::vec3(0, 1, 0), 90 * sign);
+		m->setRotation(n->getRotation());
+		CHECK(same(rotation(n), rotation(m)));
+	}
+
+	n->setActive(false);
+	CHECK(!n->getActive());
+	delete n;
+	delete m;
+	s.end();
+}
+
+// A camera without position or target looks towards -Z from the origin
+static void newCamera() {
+	Scene s;
+	OBDCamera *c = s.engine->createCamera(100, 45);
+	OBDObject *o = s.engine->createObject(1, "data/cube.obj", true);
+	o->setPosition(glm::vec3(0, 0, -10));
+	CHECK(s.draw() == 2);
+	o->setPosition(glm::vec3(0, 0, 10));
+	CHECK(s.draw() == 0);
+	delete o;
+	delete c;
+	s.end();
+}
+
+// Some drivers write messages even if everything is right
+static void shaderWarnings() {
+	gl_info_log = 10;
+	Scene s;
+	OBDSceneNode *n = s.engine->createShaderedSceneNode("bars", VERTEX, FRAGMENT);
+	OBDBillboard *b = s.engine->createBillboard(n, s.engine->getRegisteredShaderProgram("bars"), glm::vec3(0), glm::vec2(1));
+	CHECK(b->getNode() && b->getNode()->getParent() == n->getLastNode());
+	delete b;
+	delete n;
+	s.end();
+}
+
+// Every mesh with the material has its texture and its changes
+static void sharedMaterials() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(1, "data/shared.obj", true);
+	CHECK(o->getMeshAmount() == 2 && o->getMaterials()->size() == 1);
+	for (int i = 0; i < 2; i++) {
+		for (auto &m : *o->getMeshes()) CHECK(m.second->getMaterial() == o->getMaterial("checker"));
+		if (i == 0) CHECK(o->getMaterial("checker")->getTexture(DIFFUSE));
+		o->getMaterial("checker")->setDiffuseColor(OBDColor(0.5, 0, 0, 1));
+		CHECK(s.draw() == 2 && gl_log[0].diffuse[0] == 0.5 && gl_log[1].diffuse[0] == 0.5);
+		o->setMaterials((ResourceMTL*) s.engine->getResourceManager()->getResource("data/cube.mtl", true));
+	}
+	delete o;
+	s.end();
+}
+
 static void materials() {
 	Scene s;
 	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
@@ -840,7 +979,8 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> tests = {
 		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
-		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
+		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"transformations", transformations}, {"newCamera", newCamera},
+		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};

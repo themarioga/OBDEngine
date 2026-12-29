@@ -20,7 +20,10 @@ OBDShaderProgram::OBDShaderProgram(ResourceGLSL* vs, ResourceGLSL* fs) {
 	if (InfoLogLength > 0) {
 		std::vector<char> ProgramErrorMessage(InfoLogLength+1);
 		glGetProgramInfoLog(pid, InfoLogLength, NULL, &ProgramErrorMessage[0]);
-		std::cerr << "Error: " << &ProgramErrorMessage[0] << std::endl;
+		std::cerr << (Result == GL_TRUE ? "Aviso: " : "Error: ") << &ProgramErrorMessage[0] << std::endl;
+	}
+	if (Result != GL_TRUE) {
+		std::cerr << "Error: no se pudo enlazar el programa de shaders" << std::endl;
 		exit(0);
 	}
 
