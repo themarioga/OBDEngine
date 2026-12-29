@@ -10,9 +10,9 @@ OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string 
 
 	// Initalizing these to NULL prevents segfaults!
 	data->pFormatCtx = NULL;
-	data->pCodecCtxOrig = NULL;
 	data->pCodecCtx = NULL;
 	data->pCodec = NULL;
+	data->packet = NULL;
 	data->pFrame = NULL;
 	data->pFrameRGB = NULL;
 	data->buffer = NULL;
@@ -48,18 +48,17 @@ OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string 
 		exit(0);
 	}
 	
-	// Get a pointer to the codec context for the video stream
-	data->pCodecCtxOrig=data->pFormatCtx->streams[data->videoStream]->codec;
 	// Find the decoder for the video stream
-	data->pCodec=avcodec_find_decoder(data->pCodecCtxOrig->codec_id);
+	AVCodecParameters *codecpar = data->pFormatCtx->streams[data->videoStream]->codecpar;
+	data->pCodec=avcodec_find_decoder(codecpar->codec_id);
 	if(data->pCodec==NULL) {
 		std::cerr << "Error: Unsupported codec!" << std::endl;
 		exit(0);
 	}
-	// Copy context
+	// Create the decoder context from the stream parameters
 	data->pCodecCtx = avcodec_alloc_context3(data->pCodec);
-	if(avcodec_copy_context(data->pCodecCtx, data->pCodecCtxOrig) != 0) {
-		std::cerr << "Error: Couldn't copy codec context" << std::endl;
+	if(data->pCodecCtx == NULL || avcodec_parameters_to_context(data->pCodecCtx, codecpar) < 0) {
+		std::cerr << "Error: Couldn't create codec context" << std::endl;
 		exit(0);
 	}
 
@@ -69,8 +68,13 @@ OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string 
 		exit(0);
 	}
 	
-	// Allocate video frame
+	// Allocate the packet and the video frame
+	data->packet = av_packet_alloc();
 	data->pFrame = av_frame_alloc();
+	if(data->packet == NULL || data->pFrame == NULL){
+		std::cerr << "Error: Couldn't allocate packet or frame" << std::endl;
+		exit(0);
+	}
 	
 	// Allocate an AVFrame structure
 	data->pFrameRGB = av_frame_alloc();
@@ -119,9 +123,10 @@ OBDVideo::~OBDVideo(){
 	// Free the YUV frame
 	if (data->pFrame) av_frame_free(&data->pFrame);
 	
-	// Close the codecs
+	if (data->packet) av_packet_free(&data->packet);
+
+	// Close the codec
 	if (data->pCodecCtx) avcodec_free_context(&data->pCodecCtx);
-	if (data->pCodecCtxOrig) avcodec_close(data->pCodecCtxOrig);
 
 	// Close the video file
 	if (data->pFormatCtx) avformat_close_input(&data->pFormatCtx);

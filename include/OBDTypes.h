@@ -104,12 +104,11 @@ enum {
 struct VideoData{
 	AVFormatContext	*pFormatCtx;
 	int				videoStream;
-	AVCodecContext	*pCodecCtxOrig;
 	AVCodecContext	*pCodecCtx;
-	AVCodec			*pCodec;
+	const AVCodec	*pCodec;
 	AVFrame			*pFrame;
 	AVFrame			*pFrameRGB;
-	AVPacket		packet;
+	AVPacket		*packet;
 	int				frameFinished;
 	int				numBytes;
 	uint8_t			*buffer;

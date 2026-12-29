@@ -96,7 +96,6 @@ void OBDEngine::draw() {
 
 #ifdef USEVIDEO
 void OBDEngine::InitVideoSystem(){
-	av_register_all();
 	avformat_network_init();
 }
 #endif

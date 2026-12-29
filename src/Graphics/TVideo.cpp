@@ -89,23 +89,23 @@ void TVideo::endDraw(){
 
 bool TVideo::readFrame() {
 	int error;
-	error = av_read_frame(data->pFormatCtx, &data->packet);
+	error = av_read_frame(data->pFormatCtx, data->packet);
 	if (error == 0) {
 		//Todo bien, todo correcto
 	} else if (error == AVERROR_EOF) {
 		if(loop) {
 			std::cout << "Reiniciando" << std::endl;
-			seekFrame(0);
-
+			// Read the first packet again: an empty one would tell the decoder that the video is over
+			if (!seekFrame(0) || av_read_frame(data->pFormatCtx, data->packet) != 0) return false;
 		} else return false;
 	} else {
 		std::cerr << "Error " << error << " al leer el frame" << std::endl;
 		return false;
 	}
 	// Is this a packet from the video stream?
-	if(data->packet.stream_index==data->videoStream) {
+	if(data->packet->stream_index==data->videoStream) {
 		// Decode video frame
-		decode(data->pCodecCtx, data->pFrame, &data->frameFinished, &data->packet);
+		decode(data->pCodecCtx, data->pFrame, &data->frameFinished, data->packet);
 		
 		// Did we get a video frame?
 		if(data->frameFinished) {
@@ -122,7 +122,7 @@ bool TVideo::readFrame() {
 	}
 	
 	// Free the packet that was allocated by av_read_frame
-	av_packet_unref(&data->packet);
+	av_packet_unref(data->packet);
 	
 	return true;
 }
@@ -140,7 +140,7 @@ bool TVideo::seekFrame(int s_frame) {
       return false;
    }
 	if(avformat_seek_file	(data->pFormatCtx,
-		data->packet.stream_index,
+		data->packet->stream_index,
 		0,
 		0,
 		0,
