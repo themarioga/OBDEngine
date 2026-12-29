@@ -25,7 +25,6 @@ int main() {
 	std::vector<OBDImage*> lives;
 	for (int i = 0; i < 3; i++) {
 		OBDImage *life = engine->createImage(node, program, IMAGE);
-		life->setPosition(fromPixels(example, 50 + 75 * i, 50)); // Without a position it fills the screen
 		lives.push_back(life);
 	}
 	OBDImage *mark = engine->createImage(node, program, IMAGE);
@@ -33,7 +32,11 @@ int main() {
 	int left = 3;
 	while (example.running()) {
 		if (example.pressed(GLFW_KEY_SPACE)) left = left > 0 ? left - 1 : 3;
-		for (int i = 0; i < 3; i++) lives[i]->setActive(i < left);
+		for (int i = 0; i < 3; i++) {
+			lives[i]->setActive(i < left);
+			// Without a position it fills the screen. In each frame, because the corner depends on the window
+			lives[i]->setPosition(fromPixels(example, 50 + 75 * i, 50));
+		}
 
 		glm::vec3 position(5 * std::sin(example.time), 0, 0);
 		cube->setPosition(position);

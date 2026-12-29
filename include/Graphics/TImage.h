@@ -45,6 +45,8 @@ class TImage : public TEntity {
 		 */
 		glm::vec3 getPosition();
 	private:
+		void refreshMatrix();
+
 		ResourceIMG *data;
 
 		GLuint programID;
@@ -57,7 +59,9 @@ class TImage : public TEntity {
 		GLuint elem_buf;
 
 		glm::vec4 position;
-		glm::vec2 ratio;
+		// Without a position it fills the screen
+		bool placed;
+		glm::vec2 screenSize;
 		glm::mat4 vp;
 		glm::mat4 m;
 };

@@ -289,9 +289,10 @@ class OBDEngine {
         void setCurrentShaderProgram(std::string);
 
 		/**
-		 * @brief Set the Window Size
-		 * @param width
-		 * @param height
+		 * @brief Call it when the window changes its size. It also changes the viewport of OpenGL, the
+		 * proportions of the cameras (but the ones whose sides were set by hand) and the images
+		 * @param width in pixels, as glfwGetFramebufferSize gives it
+		 * @param height in pixels
 		 */
 		void setWindowSize(i32, i32);
 

@@ -40,6 +40,11 @@ int main() {
 	// 6. Draw until the window is closed
 	double previous = glfwGetTime();
 	while (!glfwWindowShouldClose(window)) {
+		// If the window has changed, the engine adapts the cameras and the viewport
+		int w, h;
+		glfwGetFramebufferSize(window, &w, &h);
+		if (w != width || h != height) engine->setWindowSize(width = w, height = h);
+
 		double now = glfwGetTime();
 		cube->rotate(glm::vec3(0, 1, 0), 45 * (now - previous)); // 45 degrees per second
 		previous = now;

@@ -50,6 +50,12 @@ void OBDCamera::setParallelProjection() {
     c -> setProjection(OBDEnums::CameraProjection::ProjectionOrtographic);
 }
 
+void OBDCamera::setParallelProjection(f32 height) {
+    TCamera* c = (TCamera*) cameraNode -> getEntity();
+    c -> setProjection(OBDEnums::CameraProjection::ProjectionOrtographic);
+    c -> setParallelHeight(height);
+}
+
 bool OBDCamera::getActive() {
     return cameraNode -> getActive();
 }

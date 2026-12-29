@@ -62,6 +62,10 @@ struct Example {
 	// Call it once per frame, before updating the scene
 	bool running() {
 		glfwPollEvents();
+		// The engine does not know when the window changes
+		int w, h;
+		glfwGetFramebufferSize(window, &w, &h);
+		if (w > 0 && h > 0 && (w != width || h != height)) engine->setWindowSize(width = w, height = h);
 		f32 now = glfwGetTime();
 		delta = now - time;
 		time = now;

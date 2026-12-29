@@ -1,19 +1,6 @@
 // Select objects with the mouse.
 #include "example.h"
 
-// Distance along the line, from 0 to 1, at which it enters the box. More than 1 if it does not touch it
-static f32 distanceToBox(OBDLine line, aabb::AABB box) {
-	f32 enter = 0, leave = 1;
-	for (int i = 0; i < 3; i++) {
-		f32 direction = line.end[i] - line.start[i];
-		if (direction == 0) direction = 1e-9;
-		f32 a = (box.lowerBound[i] - line.start[i]) / direction, b = (box.upperBound[i] - line.start[i]) / direction;
-		enter = std::max(enter, std::min(a, b));
-		leave = std::min(leave, std::max(a, b));
-	}
-	return enter <= leave ? enter : 2;
-}
-
 int main() {
 	Example example("Picking", "Click: select a crate");
 	OBDEngine *engine = example.engine;
@@ -21,33 +8,31 @@ int main() {
 	example.look(glm::vec3(8, 9, 14), glm::vec3(0, 0, 0));
 
 	// The identifiers must be unique inside each scene node. With 0, the object cannot be selected
-	std::map<u32, OBDObject*> objects;
-	for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
-		u32 id = objects.size() + 1;
-		OBDObject *o = engine->createObject(id, "data/cube.obj", true);
-		o->setPosition(glm::vec3(3 * x, 0, 3 * z));
-		objects[id] = o;
+	std::vector<OBDSceneNode*> rows;
+	std::vector<OBDObject*> objects;
+	for (int z = -2; z <= 2; z++) {
+		OBDSceneNode *row = engine->createSceneNode();
+		for (int x = -2; x <= 2; x++) {
+			OBDObject *o = engine->createObject(row, x + 3, "data/cube.obj", true);
+			o->setPosition(glm::vec3(3 * x, 0, 3 * z));
+			objects.push_back(o);
+		}
+		rows.push_back(row);
 	}
 
 	OBDObject *selected = nullptr;
 	while (example.running()) {
-		// The boxes follow the objects, and also their scene nodes
-		for (auto &o : objects) o.second->setPosition(glm::vec3(o.second->getPosition().x, 0.6 * std::sin(2 * example.time + o.first), o.second->getPosition().z));
+		// Whatever moves, the object or its node, can be selected where it is seen
+		for (int i = 0; i < 5; i++) rows[i]->setPosition(glm::vec3(0, 0.6 * std::sin(2 * example.time + i), 0));
 
 		if (example.clicked()) {
 			if (selected) selected->getMaterial("crate")->setDiffuseColor(OBDColor(1, 1, 1));
-			selected = nullptr;
 
-			// Every object of the node whose box touches the line, without any order: look for the closest one
+			// Every object below the node whose box touches the line, starting with the closest one.
+			// getCollisionID gives only the identifiers of one node, without order
 			OBDLine line = engine->getRaycastFromScreenCoordinates(example.mouse());
-			f32 closest = 1;
-			for (u32 id : engine->getDefaultLayer()->getCollisionID(line)) {
-				f32 distance = distanceToBox(line, objects[id]->getBoundingBox());
-				if (distance <= closest) {
-					closest = distance;
-					selected = objects[id];
-				}
-			}
+			std::vector<OBDObject*> touched = engine->getDefaultLayer()->getCollisions(line);
+			selected = touched.empty() ? nullptr : touched[0];
 			if (selected) {
 				selected->getMaterial("crate")->setDiffuseColor(OBDColor(0.4, 1, 0.4));
 				std::cout << "Selected: " << selected->getID() << std::endl;
@@ -57,6 +42,7 @@ int main() {
 		example.draw();
 	}
 
-	for (auto &o : objects) delete o.second;
+	for (OBDObject *o : objects) delete o;
+	for (OBDSceneNode *n : rows) delete n;
 	delete light;
 }

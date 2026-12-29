@@ -11,6 +11,9 @@ TCamera::TCamera(OBDEnums::CameraProjection projectionMode, f32 n, f32 f, f32 t,
 
 	projection = projectionMode;
 
+	following = false;
+	parallelHeight = 0;
+
 	cameraPosition = glm::vec3(0, 0, 0);
 	targetPosition = glm::vec3(0, 0, -1);
 
@@ -25,6 +28,7 @@ TCamera::~TCamera() {
 
 void TCamera::beginDraw() {
     cache.flushMeshes();
+    if (following && windowSize != cache.getScreenSize()) recalculateSides();
     cache.setProjectionMatrix(pMat);
     cache.setViewMatrix(vMat);
 	cache.setCameraPosition(cameraPosition);
@@ -54,6 +58,34 @@ void TCamera::recalculateProjectionMatrix() {
     }
 }
 
+void TCamera::recalculateSides() {
+    const glm::vec2 size = cache.getScreenSize();
+    if (!following || size.x <= 0 || size.y <= 0) return;
+    windowSize = size;
+
+    if (projection == OBDEnums::CameraProjection::ProjectionOrtographic && parallelHeight > 0) {
+        top = parallelHeight / 2;
+        bottom = -top;
+        right = top * size.x / size.y;
+        left = -right;
+    } else {
+        left = top = 0;
+        right = size.x;
+        bottom = size.y;
+    }
+    recalculateProjectionMatrix();
+}
+
+void TCamera::followWindow() {
+    following = true;
+    recalculateSides();
+}
+
+void TCamera::setParallelHeight(f32 height) {
+    parallelHeight = height;
+    followWindow();
+}
+
 void TCamera::setTargetPosition(glm::vec3 p) {
     targetPosition = p;
     recalculateViewMatrix();
@@ -66,6 +98,7 @@ void TCamera::setCameraPosition(glm::vec3 p) {
 
 void TCamera::setProjection(OBDEnums::CameraProjection cp) {
     projection = cp;
+	recalculateSides();
 	recalculateProjectionMatrix();
 }
 
@@ -86,21 +119,25 @@ void TCamera::setFar(f32 f) {
 
 void TCamera::setTop(f32 t) {
     top = t;
+    following = false;
 	recalculateProjectionMatrix();
 }
 
 void TCamera::setBottom(f32 b) {
     bottom = b;
+    following = false;
 	recalculateProjectionMatrix();
 }
 
 void TCamera::setLeft(f32 l) {
     left = l;
+    following = false;
 	recalculateProjectionMatrix();
 }
 
 void TCamera::setRight(f32 r) {
     right = r;
+    following = false;
 	recalculateProjectionMatrix();
 }
 

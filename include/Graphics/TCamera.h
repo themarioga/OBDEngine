@@ -54,6 +54,19 @@ class TCamera : public TEntity {
         void setNear(f32);
 
         /**
+         * @brief Adapt the sides to the size of the window, also when it changes. Setting a side by hand ends it
+         * 
+         */
+        void followWindow();
+
+        /**
+         * @brief Set the height, in units of the world, of what is seen in parallel projection. The width depends on
+         * the window, which it follows
+         * 
+         */
+        void setParallelHeight(f32);
+
+        /**
          * @brief sets the distance from the camera at which sits the far plane.
          * 
          * @param f32 distance.
@@ -193,6 +206,9 @@ class TCamera : public TEntity {
          * 
          */
 		void recalculateProjectionMatrix();
+
+		// Sides for the current window, if it follows it
+		void recalculateSides();
 		
         // Positions
         glm::vec3 targetPosition;
@@ -207,6 +223,12 @@ class TCamera : public TEntity {
         
         // Field of view (fov) is expressed in radians if GLM_FORCE_RADIANS is define or degrees otherwise.
         f32 near, far, fov, top, bottom, left, right;
+
+        bool following;
+        // Window that the sides belong to
+        glm::vec2 windowSize;
+        // 0: one unit per pixel
+        f32 parallelHeight;
 };
 
 #endif

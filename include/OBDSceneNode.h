@@ -7,6 +7,8 @@
 
 #include "Graphics/TTransform.h"
 
+class OBDObject;
+
 class OBDSceneNode : public OBDEntity {
     public:
         /**
@@ -22,6 +24,14 @@ class OBDSceneNode : public OBDEntity {
          * @param parent 
          */
         OBDSceneNode(OBDSceneNode*);
+
+        /**
+         * @brief create a new scene node as a child of a node that is below a scene node, such as the one of a shader
+         * 
+         * @param parent 
+         * @param owner scene node above it
+         */
+        OBDSceneNode(TNode*, OBDSceneNode*);
 
         /**
          * @brief Destroy the OBDSceneNode object
@@ -78,8 +88,20 @@ class OBDSceneNode : public OBDEntity {
 		 */
 		std::vector<u32> getCollisionID(OBDLine);
 
+		/**
+		 * @brief Get the objects created in this node, or in any node below it, whose box is touched by a line between
+		 * its two ends. The hidden ones, and the ones with 0 as identifier, are ignored
+		 * 
+		 * @param line in coordinates of the world
+		 * @return the objects, from the closest to the start of the line to the farthest
+		 */
+		std::vector<OBDObject*> getCollisions(OBDLine);
+
     private:
 		friend class OBDEntity;
+
+		// With the distance to each object, from 0 to 1
+		void findCollisions(const OBDLine &, std::vector<std::pair<f32, OBDObject*>> &);
 
 		void registerDependent(OBDEntity *);
 

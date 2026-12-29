@@ -4,7 +4,7 @@ TImage::TImage(GLuint pID, ResourceIMG *d){
 	programID = pID;
 	data = d;
 	m = glm::mat4(1.0f);
-	ratio = glm::vec2(d->getWidth()/cache.getScreenSize().x, d->getHeight()/cache.getScreenSize().y);
+	placed = false;
 
 	// Create a quad in which to render the image.
 	float quad[20] = {
@@ -55,6 +55,8 @@ TImage::~TImage(){
 
 void TImage::beginDraw(){
 	cache.flushMeshes();
+	// The window may have changed since it was placed
+	if (placed && screenSize != cache.getScreenSize()) refreshMatrix();
 	glm::mat4 mvp = vp * m;
 	glUniformMatrix4fv(mvpID, 1, GL_FALSE, glm::value_ptr(mvp));
 
@@ -77,13 +79,14 @@ void TImage::endDraw(){
 
 void TImage::setPosition(glm::vec3 p){
 	position = glm::vec4(p, 1);
-	p.y = -p.y;
+	placed = true;
+	refreshMatrix();
+}
 
-	glm::mat4 i = glm::mat4(1.0f);
-	glm::mat4 s = glm::scale(i, glm::vec3(ratio.x, ratio.y, 1));
-	glm::mat4 t = glm::translate(i, p);
-
-	m = s * t * i;
+void TImage::refreshMatrix(){
+	screenSize = cache.getScreenSize();
+	const glm::vec3 ratio(data->getWidth() / screenSize.x, data->getHeight() / screenSize.y, 1);
+	m = glm::translate(glm::scale(glm::mat4(1.0f), ratio), glm::vec3(position.x, -position.y, position.z));
 }
 
 glm::vec3 TImage::getPosition(){

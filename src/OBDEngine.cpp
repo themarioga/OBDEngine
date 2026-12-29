@@ -43,9 +43,11 @@ OBDEngine::~OBDEngine() {
 }
 
 void OBDEngine::Init(i32 sW, i32 sH) {
-    setWindowSize(sW, sH);
+	windowWidth = sW;
+	windowHeight = sH;
+	TEntity::cache.setScreenSize(glm::vec2(sW, sH));
 
-	// Viewport
+	// Viewport. The one of OpenGL already has the size of the window
 	viewport = glm::vec4(0.0f, 0.0f, windowWidth, windowHeight);
 
 	// Black background
@@ -88,7 +90,8 @@ void OBDEngine::draw() {
 	OBDManager->Update();
 	setLoadedTextures();
 
-    // Draw our tree
+    // Draw our tree. The cache is shared with other engines
+    TEntity::cache.setScreenSize(glm::vec2(windowWidth, windowHeight));
     TEntity::cache.beginFrame();
     rootNode -> draw();
     TEntity::cache.endFrame();
@@ -108,6 +111,7 @@ OBDLight* OBDEngine::createLight(OBDColor color, f32 intensity, f32 ambient, f32
 
 OBDCamera* OBDEngine::createCamera(f32 far, f32 fov) {
     OBDCamera* cameraNode = new OBDCamera(clSceneNode, windowWidth, windowHeight, far, fov);
+    cameraNode->getCameraEntity()->followWindow();
     cameras.push_back(cameraNode);
     return cameraNode;
 }
@@ -237,7 +241,7 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string s
     shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(sN, p));
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), pa->getLastNode());
 	shaderNodes.push_back(t);
-	return new OBDSceneNode(t);
+	return new OBDSceneNode(t, pa);
 }
 
 void OBDEngine::loadObjectTexturesFromMTL(OBDObject *obj, ResourceMTL *mtl, bool sync) {
@@ -308,10 +312,14 @@ void OBDEngine::setCurrentShaderProgram(std::string programName) {
 }
 
 void OBDEngine::setWindowSize(i32 w, i32 h) {
+	// Minimized
+	if (w <= 0 || h <= 0) return;
+
 	windowWidth = w;
 	windowHeight = h;
 	viewport = glm::vec4(0.0f, 0.0f, windowWidth, windowHeight);
 	TEntity::cache.setScreenSize(glm::vec2(w, h));
+	glViewport(0, 0, w, h);
 }
 
 void OBDEngine::setFrustumCulling(bool f) {

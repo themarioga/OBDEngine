@@ -191,12 +191,15 @@ COUNTED(glUniform1f)
 COUNTED(glUniform2f)
 COUNTED(glUniform3f)
 COUNTED(glUniform4f)
-COUNTED(glUniformMatrix4fv)
+float gl_matrix[16];
+void glUniformMatrix4fv(int location, int n, unsigned char transpose, const float *v) { gl_calls++; memcpy(gl_matrix, v, sizeof(gl_matrix)); }
 
 #define IGNORED(name) void name(void) {}
 IGNORED(glAttachShader)
 IGNORED(glBlendFunc)
 IGNORED(glClear)
+int gl_viewport[4];
+void glViewport(int x, int y, int w, int h) { gl_viewport[0] = x; gl_viewport[1] = y; gl_viewport[2] = w; gl_viewport[3] = h; }
 IGNORED(glClearColor)
 IGNORED(glCompileShader)
 IGNORED(glCullFace)

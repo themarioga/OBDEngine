@@ -26,8 +26,8 @@ int main() {
 
 		if (example.clicked()) {
 			OBDLine ray = engine->getRaycastFromScreenCoordinates(example.mouse());
-			glm::vec3 point = terrain->getRayCollision(ray);
-			if (point != glm::vec3(0)) { // The ray does not touch the terrain
+			glm::vec3 point;
+			if (terrain->getRayCollision(ray, point)) { // false if it does not touch the terrain
 				OBDObject *crate = engine->createObject(2 + crates.size(), "data/cube.obj", true);
 				crate->setPosition(point + glm::vec3(0, 1, 0));
 				crates.push_back(crate);

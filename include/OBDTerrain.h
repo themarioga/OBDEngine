@@ -53,6 +53,15 @@ class OBDTerrain : public OBDEntity {
 		glm::vec3 getRayCollision(OBDLine);
 
 		/**
+		 * @brief The same, but telling whether the line touches the terrain
+		 * 
+		 * @param line in coordinates of the world
+		 * @param point where it touches it. It does not change if it does not
+		 * @return whether it touches it
+		 */
+		bool getRayCollision(OBDLine, glm::vec3 &point);
+
+		/**
 		 * @brief get the height of the terrain, where it is now, in a point of the world
 		 * 
 		 * @param x 
@@ -60,6 +69,16 @@ class OBDTerrain : public OBDEntity {
 		 * @return f32 y component. 0 if there is no terrain there
 		 */
 		f32 getY(f32 x, f32 z);
+
+		/**
+		 * @brief The same, but telling whether there is terrain in that point
+		 * 
+		 * @param x 
+		 * @param z 
+		 * @param y height. It does not change if there is no terrain
+		 * @return whether there is terrain
+		 */
+		bool getY(f32 x, f32 z, f32 &y);
 
 		/**
 		 * @brief Get the Terrain Mesh object

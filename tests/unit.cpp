@@ -366,6 +366,17 @@ static void movedTerrain() {
 	n->setRotation(glm::vec3(20, 35, 10));
 	check(false);
 	CHECK(t->getY(5000, 5000) == 0);
+
+	// Nothing there is not the same as a height of 0
+	f32 y = 7;
+	CHECK(!t->getY(5000, 5000, y) && y == 7);
+	OBDLine up;
+	up.start = glm::vec3(5000, 0, 0);
+	up.end = glm::vec3(5000, 10, 0);
+	glm::vec3 point(1, 2, 3);
+	CHECK(!t->getRayCollision(up, point) && point == glm::vec3(1, 2, 3) && t->getRayCollision(up) == glm::vec3(0));
+	still->setPosition(glm::vec3(0, -still->getY(5, 5), 0));
+	CHECK(still->getY(5, 5, y) && std::abs(y) < 1e-3);
 	delete t;
 	delete still;
 	delete n;
@@ -1134,6 +1145,116 @@ static void selection() {
 	s.end();
 }
 
+// The objects themselves, sorted, and also the ones of the nodes below
+static void selectionBelow() {
+	Scene s;
+	OBDSceneNode *root = s.engine->createSceneNode(), *a = s.engine->createSceneNode(root), *b = s.engine->createSceneNode(a);
+	OBDSceneNode *own = s.engine->createShaderedSceneNode(b, "own", VERTEX, FRAGMENT);
+	std::vector<OBDSceneNode*> nodes = {own, root, b, a};
+	std::vector<OBDObject*> o;
+	// The same identifier in different nodes. The first one is the farthest
+	for (int i = 0; i < 4; i++) {
+		o.push_back(s.engine->createObject(nodes[i], 1, "data/glass.obj", true));
+		o[i]->setPosition(glm::vec3(0, 0, 5 * i));
+	}
+	OBDObject *unnamed = s.engine->createObject(a, 0, "data/glass.obj", true);
+	OBDLine line;
+	line.start = glm::vec3(0.5, 0, 100);
+	line.end = glm::vec3(0.5, 0, -100);
+	typedef std::vector<OBDObject*> Objects;
+	CHECK(root->getCollisions(line) == (Objects{o[3], o[2], o[1], o[0]}));
+	CHECK(b->getCollisions(line) == (Objects{o[2], o[0]}));
+	CHECK(s.engine->getDefaultLayer()->getCollisions(line).size() == 4);
+	CHECK(root->getCollisionID(line).size() == 1);
+
+	// Between the two ends, and in both senses
+	line.end.z = 7;
+	CHECK(root->getCollisions(line) == (Objects{o[3], o[2]}));
+	std::swap(line.start, line.end);
+	CHECK(root->getCollisions(line) == (Objects{o[2], o[3]}));
+	line.start.x = line.end.x = 1.5;
+	CHECK(root->getCollisions(line).empty());
+	line.start = glm::vec3(0.5, 0, 100);
+	line.end = glm::vec3(0.5, 0, -100);
+
+	// Hidden
+	o[3]->setActive(false);
+	b->setActive(false);
+	CHECK(root->getCollisions(line) == (Objects{o[1]}));
+	b->setActive(true);
+	// Whatever is deleted, in any order
+	delete b;
+	CHECK(root->getCollisions(line) == (Objects{o[1]}));
+	delete own;
+	for (OBDObject *i : o) delete i;
+	delete unnamed;
+	CHECK(root->getCollisions(line).empty());
+	delete a;
+	delete root;
+	s.end();
+}
+
+static void windowSize() {
+	Scene s;
+	auto same = [](glm::mat4 a, glm::mat4 b) {
+		for (int i = 0; i < 4; i++) if (glm::distance(a[i], b[i]) > 1e-4) return false;
+		return true;
+	};
+	auto projection = [&]() {
+		s.draw();
+		return *TEntity::cache.getProjectionMatrix();
+	};
+	auto perspective = [](f32 ratio) { return glm::perspective(glm::radians(45.0f), ratio, 0.1f, 1000.0f); };
+	CHECK(same(projection(), perspective(1)));
+	s.engine->setWindowSize(300, 150);
+	CHECK(same(projection(), perspective(2)));
+	CHECK(gl_viewport[2] == 300 && gl_viewport[3] == 150);
+	// Minimized
+	s.engine->setWindowSize(0, 0);
+	CHECK(same(projection(), perspective(2)) && gl_viewport[2] == 300);
+
+	// In parallel: by height, and with the sides in pixels
+	s.camera->setParallelProjection();
+	CHECK(same(projection(), glm::ortho(0.0f, 300.0f, 150.0f, 0.0f, 0.1f, 1000.0f)));
+	s.camera->setParallelProjection(10);
+	CHECK(same(projection(), glm::ortho(-10.0f, 10.0f, -5.0f, 5.0f, 0.1f, 1000.0f)));
+	s.engine->setWindowSize(100, 200);
+	CHECK(same(projection(), glm::ortho(-2.5f, 2.5f, -5.0f, 5.0f, 0.1f, 1000.0f)));
+	s.camera->setPerspectiveProjection();
+	CHECK(same(projection(), perspective(0.5)));
+	s.camera->setParallelProjection();
+	CHECK(same(projection(), glm::ortho(-2.5f, 2.5f, -5.0f, 5.0f, 0.1f, 1000.0f)));
+	s.camera->setPerspectiveProjection();
+
+	// The images keep their size, and their distance to the center, in pixels
+	OBDSceneNode *n = s.engine->createShaderedSceneNode("image", VERTEX, FRAGMENT);
+	OBDImage *image = s.engine->createImage(n, s.engine->getRegisteredShaderProgram("image"), "data/t.png");
+	s.draw();
+	CHECK(gl_matrix[0] == 1 && gl_matrix[5] == 1);
+	image->setPosition(glm::vec3(3, 0, 0));
+	s.draw();
+	f32 pixels = gl_matrix[0] * 100, right = gl_matrix[12] * 100;
+	s.engine->setWindowSize(400, 200);
+	s.draw();
+	CHECK(std::abs(gl_matrix[0] * 400 - pixels) < 1e-3 && std::abs(gl_matrix[12] * 400 - right) < 1e-3 && pixels < 100);
+	delete image;
+	delete n;
+
+	// The ones set by hand do not change
+	s.camera->getCameraEntity()->setRight(600);
+	CHECK(same(projection(), perspective(3)));
+	s.engine->setWindowSize(500, 500);
+	CHECK(same(projection(), perspective(3)));
+
+	// Another engine has its own size
+	OBDEngine *other = new OBDEngine();
+	other->Init(70, 10);
+	s.camera->getCameraEntity()->followWindow();
+	CHECK(same(projection(), perspective(1)));
+	delete other;
+	s.end();
+}
+
 static bool fails(std::function<void()> action) {
 	try { action(); } catch (OBDError &e) { return std::string(e.what()) != ""; }
 	return false;
@@ -1322,7 +1443,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

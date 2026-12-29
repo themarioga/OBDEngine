@@ -69,10 +69,17 @@ class OBDCamera {
         void setPerspectiveProjection();
 
         /**
-         * @brief change to parallel projection
+         * @brief change to parallel projection. The first time one unit is one pixel, with Y downwards: see the next one
          * 
          */
         void setParallelProjection();
+
+        /**
+         * @brief change to parallel projection, centered in the target
+         * 
+         * @param height that is seen, in units of the world. The width depends on the window
+         */
+        void setParallelProjection(f32 height);
 
         /**
          * @brief set a new field of view
