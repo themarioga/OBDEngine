@@ -668,6 +668,87 @@ static void programKinds() {
 	s.end();
 }
 
+// ---- Matrices ----------------------------------------------------------------------------------------
+
+// The matrices that reach OpenGL, after every kind of change
+static void matrices() {
+	gl_instancing = 1;
+	Scene s;
+	s.engine->setFrustumCulling(false);
+	OBDSceneNode *a = s.engine->createSceneNode(), *b = s.engine->createSceneNode(a), *c = s.engine->createSceneNode();
+	OBDObject *o = s.engine->createObject(b, 1, "data/glass.obj", true);
+	OBDObject *still = s.engine->createObject(c, 2, "data/glass.obj", true);
+
+	// Go up from the mesh to the root, multiplying
+	auto right = [&](OBDObject *object, int draw) {
+		glm::mat4 expected(1);
+		TNode *n = object->getMeshes()->begin()->second->getLastNode();
+		for (; n; n = n->getParent()) if (n->getEntity()) expected = expected * ((TTransform*) n->getEntity())->getMatrix();
+		for (int i = 0; i < 16; i++) if (std::abs(gl_log[draw].model[i] - glm::value_ptr(expected)[i]) > 1e-4) return false;
+		return true;
+	};
+	auto step = [&]() {
+		// Twice: a frame must not depend on the previous one
+		for (int i = 0; i < 2; i++) {
+			if (s.draw() != 2 || !right(o, 0) || !right(still, 1)) return false;
+		}
+		return true;
+	};
+
+	CHECK(step());
+	o->getMeshes()->begin()->second->translate(glm::vec3(1, 2, 3));
+	CHECK(step());
+	o->rotate(glm::vec3(0, 1, 0), 30);
+	CHECK(step());
+	o->scale(glm::vec3(2, 1, 1));
+	CHECK(step());
+	b->setPosition(glm::vec3(0, 5, 0));
+	CHECK(step());
+	a->setRotation(glm::vec3(10, 20, 30));
+	CHECK(step());
+
+	// Changes while it is not drawn
+	b->setActive(false);
+	a->translate(glm::vec3(3, 0, 0));
+	s.draw();
+	CHECK(gl_draws == 1);
+	b->setActive(true);
+	CHECK(step());
+
+	// Another parent, and back
+	c->translate(glm::vec3(0, 0, 7));
+	CHECK(step());
+	OBDObject *third = s.engine->createObject(a, 3, "data/glass.obj", true);
+	s.draw();
+	third->getFirstNode()->setParent(b->getLastNode());
+	s.draw();
+	CHECK(gl_draws == 3 && right(o, 0) && right(third, 1) && right(still, 2));
+	third->getFirstNode()->setParent(a->getLastNode());
+	s.draw();
+	CHECK(gl_draws == 3 && right(o, 0) && right(third, 1) && right(still, 2));
+
+	// The rest of the methods of TTransform
+	TTransform *t = (TTransform*) o->getFirstNode()->getEntity();
+	std::vector<std::function<void()>> changes = {
+		[&]() { t->load(glm::translate(glm::mat4(1), glm::vec3(1, 2, 3))); }, [&]() { t->invert(); }, [&]() { t->multiply(2.0f); },
+		[&]() { t->multiply(glm::rotate(glm::mat4(1), 1.0f, glm::vec3(1, 0, 0))); }, [&]() { t->transpose(); }, [&]() { t->identity(); },
+	};
+	for (auto &change : changes) {
+		change();
+		s.draw();
+		CHECK(right(o, 0));
+	}
+
+	s.engine->setFrustumCulling(true);
+	delete third;
+	delete o;
+	delete still;
+	delete b;
+	delete a;
+	delete c;
+	s.end();
+}
+
 // ---- Resources -----------------------------------------------------------------------------------
 
 static void asyncLoads() {
@@ -710,7 +791,7 @@ int main(int argc, char **argv) {
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
 		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
-		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {
