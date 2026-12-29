@@ -249,7 +249,7 @@ static void transformations() {
 	Scene s;
 	OBDSceneNode *n = s.engine->createSceneNode(), *m = s.engine->createSceneNode();
 	auto matrix = [](TNode *node) { return ((TTransform*) node->getEntity())->getMatrix(); };
-	auto rotation = [&](OBDSceneNode *node) { return matrix(node->getFirstNode()); };
+	auto rotation = [&](OBDSceneNode *node) { return matrix(node->getLastNode()->getParent()); };
 	auto same = [](glm::mat4 a, glm::mat4 b) {
 		for (int i = 0; i < 4; i++) if (glm::distance(a[i], b[i]) > 1e-4) return false;
 		return true;
@@ -287,6 +287,45 @@ static void transformations() {
 	CHECK(!n->getActive());
 	delete n;
 	delete m;
+	s.end();
+}
+
+// Each entity scales, rotates and moves, in that order, and then its parent does the same
+static void hierarchy() {
+	gl_instancing = 1;
+	Scene s;
+	s.engine->setFrustumCulling(false);
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDObject *o = s.engine->createObject(n, 1, "data/glass.obj", true);
+	auto at = [&](glm::vec3 point, glm::vec3 expected) {
+		s.draw();
+		return glm::distance(glm::vec3(glm::make_mat4(gl_log[0].model) * glm::vec4(point, 1)), expected) < 1e-4;
+	};
+	const glm::vec3 center(0), x(1, 0, 0);
+
+	// The scale and the rotation do not move the object
+	o->setPosition(glm::vec3(5, 0, 0));
+	o->setScale(glm::vec3(2, 1, 1));
+	CHECK(at(center, glm::vec3(5, 0, 0)) && at(x, glm::vec3(7, 0, 0)));
+	o->setRotation(glm::vec3(0, 0, 90));
+	CHECK(at(center, glm::vec3(5, 0, 0)) && at(x, glm::vec3(5, 2, 0)));
+
+	// Boxes: the cube goes from -1 to 1
+	o->refreshModelMatrix(glm::mat4(1));
+	o->refreshBoundingBox();
+	aabb::AABB box = o->getBoundingBox();
+	CHECK(glm::distance(box.lowerBound, glm::vec3(4, -2, -1)) < 1e-4 && glm::distance(box.upperBound, glm::vec3(6, 2, 1)) < 1e-4);
+
+	// The parent takes the object with it
+	n->setRotation(glm::vec3(0, 0, 90));
+	CHECK(at(center, glm::vec3(0, 5, 0)) && at(x, glm::vec3(-2, 5, 0)));
+	n->setPosition(glm::vec3(10, 0, 0));
+	n->setScale(glm::vec3(3));
+	CHECK(at(center, glm::vec3(10, 15, 0)) && at(x, glm::vec3(4, 15, 0)));
+
+	s.engine->setFrustumCulling(true);
+	delete o;
+	delete n;
 	s.end();
 }
 
@@ -873,7 +912,7 @@ static void matrices() {
 	auto right = [&](OBDObject *object, int draw) {
 		glm::mat4 expected(1);
 		TNode *n = object->getMeshes()->begin()->second->getLastNode();
-		for (; n; n = n->getParent()) if (n->getEntity()) expected = expected * ((TTransform*) n->getEntity())->getMatrix();
+		for (; n; n = n->getParent()) if (n->getEntity()) expected = ((TTransform*) n->getEntity())->getMatrix() * expected;
 		for (int i = 0; i < 16; i++) if (std::abs(gl_log[draw].model[i] - glm::value_ptr(expected)[i]) > 1e-4) return false;
 		return true;
 	};
@@ -979,7 +1018,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> tests = {
 		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
-		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"transformations", transformations}, {"newCamera", newCamera},
+		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},

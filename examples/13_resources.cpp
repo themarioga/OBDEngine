@@ -37,7 +37,7 @@ int main() {
 		f32 scale = o["scale"].get<f32>();
 		std::vector<f32> p = o["position"].get<std::vector<f32>>();
 		object->setScale(glm::vec3(scale));
-		object->setPosition(glm::vec3(p[0], p[1], p[2]) / scale); // See 02_transforms.cpp
+		object->setPosition(glm::vec3(p[0], p[1], p[2]));
 		objects.push_back(object);
 	}
 

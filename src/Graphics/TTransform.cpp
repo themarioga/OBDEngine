@@ -9,7 +9,7 @@ TTransform::~TTransform() {
 }
 
 void TTransform::beginDraw() {
-    cache.getMatrixStack().push(matrix * cache.getMatrixStack().top());
+    cache.getMatrixStack().push(cache.getMatrixStack().top() * matrix);
 }
 
 void TTransform::endDraw() {

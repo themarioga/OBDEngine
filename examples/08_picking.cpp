@@ -26,8 +26,8 @@ int main() {
 		u32 id = objects.size() + 1;
 		OBDObject *o = engine->createObject(id, "data/cube.obj", true);
 		o->setPosition(glm::vec3(3 * x, 0, 3 * z));
-		// The box used to select it does not follow the object: update it each time it moves. It takes
-		// into account the position and the scale of the object, but not its rotation or its scene node
+		// The box used to select it does not follow the object: update it each time it moves. It does not
+		// take into account the scene node
 		o->refreshModelMatrix(glm::mat4(1));
 		o->refreshBoundingBox();
 		objects[id] = o;

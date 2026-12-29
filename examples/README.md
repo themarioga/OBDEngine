@@ -45,7 +45,7 @@ sudo apt install g++ make libglfw3-dev libgl-dev libglm-dev nlohmann-json3-dev \
 
 ## Cosas del motor que conviene saber
 
-- **Transformaciones:** cada entidad aplica rotación, traslación y escala, en ese orden, y la de su padre va antes que la suya. Por eso la escala también multiplica la posición. Ver `02_transforms`.
+- **Transformaciones:** cada entidad se escala, gira y se mueve, en ese orden, y después se le aplica lo mismo de su nodo de escena. Ver `02_transforms`.
 - **Shaders propios:** `fragmentShader.glsl` espera la posición y la normal en coordenadas del mundo. Si tienes una copia antigua de `vertexShader.glsl`, actualízala a la vez.
 - **Errores:** si falta un fichero, el motor lo escribe en la terminal y termina.
 

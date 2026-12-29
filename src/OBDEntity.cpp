@@ -10,9 +10,9 @@ OBDEntity::OBDEntity() {
 	model_matrix = glm::mat4(1.0f);
 	inverse_model_matrix = glm::mat4(1.0f);
 
-	rotationNode = new TNode(new TTransform());
-	translationNode = new TNode(new TTransform(), rotationNode);
-	scaleNode = new TNode(new TTransform(), translationNode);
+	translationNode = new TNode(new TTransform());
+	rotationNode = new TNode(new TTransform(), translationNode);
+	scaleNode = new TNode(new TTransform(), rotationNode);
 
 	parent = nullptr;
 
@@ -28,9 +28,9 @@ OBDEntity::OBDEntity(OBDSceneNode *p) {
 	model_matrix = glm::mat4(1.0f);
 	inverse_model_matrix = glm::mat4(1.0f);
 
-	rotationNode = new TNode(new TTransform());
-	translationNode = new TNode(new TTransform(), rotationNode);
-	scaleNode = new TNode(new TTransform(), translationNode);
+	translationNode = new TNode(new TTransform());
+	rotationNode = new TNode(new TTransform(), translationNode);
+	scaleNode = new TNode(new TTransform(), rotationNode);
 
 	parent = p;
     p -> registerDependent(this);
@@ -44,8 +44,8 @@ OBDEntity::~OBDEntity() {
 	parent = nullptr;
 
 	delete scaleNode;
-	delete translationNode;
 	delete rotationNode;
+	delete translationNode;
 	scaleNode = nullptr;
 	translationNode = nullptr;
 	rotationNode = nullptr;
@@ -54,8 +54,9 @@ OBDEntity::~OBDEntity() {
 void OBDEntity::refreshModelMatrix(glm::mat4 parent) {
 	parent_model_matrix = parent;
 	TTransform* t = (TTransform*) translationNode -> getEntity();
+	TTransform* r = (TTransform*) rotationNode -> getEntity();
 	TTransform* s = (TTransform*) scaleNode -> getEntity();
-	model_matrix = s->getMatrix() * t->getMatrix() * parent;
+	model_matrix = parent * t->getMatrix() * r->getMatrix() * s->getMatrix();
 	inverse_model_matrix = glm::inverse(model_matrix);
 }
 
@@ -114,7 +115,7 @@ void OBDEntity::setScale(glm::vec3 s) {
 }
 
 void OBDEntity::setActive(bool a) {
-	rotationNode -> setActive(a);
+	getFirstNode() -> setActive(a);
 }
 
 glm::vec3 OBDEntity::getPosition() {
@@ -130,11 +131,11 @@ glm::vec3 OBDEntity::getScale() {
 }
 
 bool OBDEntity::getActive() {
-	return rotationNode -> getActive();
+	return getFirstNode() -> getActive();
 }
 
 TNode *OBDEntity::getFirstNode() {
-	return rotationNode;
+	return translationNode;
 }
 
 TNode *OBDEntity::getLastNode() {

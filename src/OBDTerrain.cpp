@@ -88,12 +88,7 @@ OBDTerrain::~OBDTerrain() {
 }
 
 void OBDTerrain::refreshModelMatrix(glm::mat4 parent) {
-	parent_model_matrix = parent;
-	TTransform* r = (TTransform*) rotationNode -> getEntity();
-	TTransform* t = (TTransform*) translationNode -> getEntity();
-	TTransform* s = (TTransform*) scaleNode -> getEntity();
-	model_matrix = s->getMatrix() * t->getMatrix() * r->getMatrix() * parent;
-	inverse_model_matrix = glm::inverse(model_matrix);
+	OBDEntity::refreshModelMatrix(parent);
 }
 
 void OBDTerrain::setTexture(OBDTexture* t) {

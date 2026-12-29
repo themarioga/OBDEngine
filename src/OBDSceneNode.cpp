@@ -3,7 +3,7 @@
 OBDSceneNode::OBDSceneNode(TNode* parent) : OBDEntity() {
 	octree = aabb::Tree();
 
-	parent -> addChild(rotationNode);
+	parent -> addChild(translationNode);
 }
 
 OBDSceneNode::OBDSceneNode(OBDSceneNode* parent) : OBDEntity(parent) {

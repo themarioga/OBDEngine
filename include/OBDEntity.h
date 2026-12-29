@@ -134,8 +134,9 @@ class OBDEntity {
 
 		OBDSceneNode *parent;
 
-        TNode* rotationNode;
+		// From parent to child: a vertex is scaled, rotated, moved, and then goes through the parent
         TNode* translationNode;
+        TNode* rotationNode;
         TNode* scaleNode;
 
         glm::vec3 node_position;
