@@ -33,7 +33,10 @@ int main() {
 	json &scene = *((ResourceJSON*) resources->getResource("data/scene.json", true))->getJSON();
 	std::vector<OBDObject*> objects;
 	for (json &o : scene["objects"]) {
-		OBDObject *object = engine->createObject(objects.size() + 1, o["model"].get<std::string>(), true);
+		OBDObject *object = engine->createObject(objects.size() + 1, o["model"].get<std::string>(), false);
+		// Load its textures in another thread. Until they arrive it is drawn only with its colors
+		ResourceMTL *materials = (ResourceMTL*) resources->getResource("data/models.mtl", true);
+		engine->loadObjectTexturesFromMTL(object, materials, false);
 		f32 scale = o["scale"].get<f32>();
 		std::vector<f32> p = o["position"].get<std::vector<f32>>();
 		object->setScale(glm::vec3(scale));
@@ -47,20 +50,16 @@ int main() {
 	resources->loadResource(BIG_MODEL, false);
 
 	OBDObject *big = nullptr;
-	f32 nextCheck = 0;
 	while (example.running()) {
 		// The scene keeps moving in the meantime
 		for (OBDObject *o : objects) o->rotate(glm::vec3(0, 1, 0), 60 * example.delta);
 
-		// Until it is ready, this returns nullptr and asks for it again: do not do it every frame
-		if (big == nullptr && example.time >= nextCheck) {
-			nextCheck = example.time + 0.25;
-			if (resources->getResource(BIG_MODEL, false) != nullptr) {
-				std::cout << "Loaded after " << example.time << " s" << std::endl;
-				// Already in memory. The objects have to be created in the main thread
-				big = engine->createObject(100, BIG_MODEL, true);
-				big->setPosition(glm::vec3(0, -2, 0));
-			}
+		// nullptr until it is ready. getResource would ask for it again each time
+		if (big == nullptr && resources->getLoadedResource(BIG_MODEL) != nullptr) {
+			std::cout << "Loaded after " << example.time << " s" << std::endl;
+			// Already in memory. The objects have to be created in the main thread
+			big = engine->createObject(100, BIG_MODEL, true);
+			big->setPosition(glm::vec3(0, -2, 0));
 		}
 		example.draw();
 	}

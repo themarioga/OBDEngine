@@ -234,7 +234,8 @@ class OBDEngine {
          * 
          * @param object
          * @param mtl file
-         * @param wether or this shoudl be loaded synchronoulsy or asynchronously
+         * @param whether to wait for the images. If not, it is drawn without each texture until draw()
+         * finds that its image is loaded
          */
         void loadObjectTexturesFromMTL(OBDObject *, ResourceMTL *m, bool = true);
 
@@ -243,7 +244,8 @@ class OBDEngine {
          * 
          * @param object
          * @param mtl file
-         * @param wether or this shoudl be loaded synchronoulsy or asynchronously
+         * @param whether to wait for the images. If not, it is drawn without each texture until draw()
+         * finds that its image is loaded
          */
         void loadAnimationTexturesFromMTL(OBDAnimation *, ResourceMTL *m, bool = true);
 
@@ -381,6 +383,21 @@ class OBDEngine {
 
         // Programs created by the engine, which owns them even if their name was already registered
         std::vector<OBDShaderProgram*> ownedPrograms;
+
+        // Textures whose image is still loading. The material may be destroyed in the meantime
+        struct PendingTexture {
+            std::weak_ptr<bool> life;
+            OBDMaterial *material;
+            OBDEnums::TextureTypes type;
+            std::string path;
+            // The one it had: if it changes, the pending one is discarded
+            OBDTexture *previous;
+        };
+        std::vector<PendingTexture> pendingTextures;
+
+        void loadTexture(OBDMaterial *, OBDEnums::TextureTypes, std::string, bool);
+        void loadTextures(OBDMaterial *, ResourceMTL *, bool);
+        void setLoadedTextures();
 
         // Shader swapper nodes, owned by the engine
         std::vector<TNode*> shaderNodes;

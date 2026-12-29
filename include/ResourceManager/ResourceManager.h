@@ -42,6 +42,13 @@ class ResourceManager {
          * @return Resource* 
          */
         Resource *getResource(std::string, bool = false);
+
+        /**
+         * @brief Get the resource only if it is already loaded: it never asks for it
+         * 
+         * @return Resource* nullptr if it is not loaded
+         */
+        Resource *getLoadedResource(std::string);
     private:
         /**
          * @brief load the resource indicated with the path only if 

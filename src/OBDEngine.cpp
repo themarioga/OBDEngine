@@ -86,6 +86,7 @@ void OBDEngine::draw() {
 
 	//Async
 	OBDManager->Update();
+	setLoadedTextures();
 
     // Draw our tree
     TEntity::cache.beginFrame();
@@ -237,47 +238,47 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string s
 
 void OBDEngine::loadObjectTexturesFromMTL(OBDObject *obj, ResourceMTL *mtl, bool sync) {
 	for (std::map<std::string, OBDMaterial*>::iterator it = obj->getMaterials()->begin(); it != obj->getMaterials()->end(); ++it) {
-		std::map<std::string, ResourceMaterial*>::iterator resource = mtl->getResource()->find(it->second->getMaterialName());
-		if (resource != mtl->getResource()->end()) {
-			if (resource->second->diffuseTextureMap != "") {
-				ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->diffuseTextureMap, sync);
-				it->second->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_DIFFUSE, tmp));
-			}
-			if (resource->second->ambientOclusionsTextureMap != "") {
-				ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->ambientOclusionsTextureMap, sync);
-				it->second->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_OCLUSIONS, tmp));
-			}
-			if (resource->second->specularTextureMap != "") {
-				ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->specularTextureMap, sync);
-				it->second->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_SPECULAR, tmp));
-			}
-			if (resource->second->alphaTextureMap != "") {
-				ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->alphaTextureMap, sync);
-				it->second->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_ALPHA, tmp));
-			}
-		}
+		loadTextures(it->second, mtl, sync);
 	}
 }
 
 void OBDEngine::loadAnimationTexturesFromMTL(OBDAnimation *obj, ResourceMTL *mtl, bool sync) {
-	auto resource = mtl->getResource()->find(obj->getMaterial()->getMaterialName());
-	if (resource != mtl->getResource()->end()) {
-		if (resource->second->diffuseTextureMap != "") {
-			ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->diffuseTextureMap, sync);
-			obj->getMaterial()->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_DIFFUSE, tmp));
+	loadTextures(obj->getMaterial(), mtl, sync);
+}
+
+void OBDEngine::loadTextures(OBDMaterial *material, ResourceMTL *mtl, bool sync) {
+	std::map<std::string, ResourceMaterial*>::iterator resource = mtl->getResource()->find(material->getMaterialName());
+	if (resource == mtl->getResource()->end()) return;
+
+	loadTexture(material, OBDEnums::TextureTypes::TEXTURE_DIFFUSE, resource->second->diffuseTextureMap, sync);
+	loadTexture(material, OBDEnums::TextureTypes::TEXTURE_OCLUSIONS, resource->second->ambientOclusionsTextureMap, sync);
+	loadTexture(material, OBDEnums::TextureTypes::TEXTURE_SPECULAR, resource->second->specularTextureMap, sync);
+	loadTexture(material, OBDEnums::TextureTypes::TEXTURE_ALPHA, resource->second->alphaTextureMap, sync);
+}
+
+void OBDEngine::loadTexture(OBDMaterial *material, OBDEnums::TextureTypes type, std::string path, bool sync) {
+	if (path == "") return;
+
+	ResourceIMG *image = (ResourceIMG*)OBDManager->getResource(path, sync);
+	if (image != nullptr) {
+		material->setTexture(new OBDTexture(type, image));
+	} else {
+		PendingTexture p = {material->getLife(), material, type, path, material->getTexture(type)};
+		pendingTextures.push_back(p);
+	}
+}
+
+void OBDEngine::setLoadedTextures() {
+	for (std::vector<PendingTexture>::iterator it = pendingTextures.begin(); it != pendingTextures.end();) {
+		if (!it->life.expired() && it->material->getTexture(it->type) == it->previous) {
+			ResourceIMG *image = (ResourceIMG*)OBDManager->getLoadedResource(it->path);
+			if (image == nullptr) {
+				++it;
+				continue;
+			}
+			it->material->setTexture(new OBDTexture(it->type, image));
 		}
-		if (resource->second->ambientOclusionsTextureMap != "") {
-			ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->ambientOclusionsTextureMap, sync);
-			obj->getMaterial()->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_OCLUSIONS, tmp));
-		}
-		if (resource->second->specularTextureMap != "") {
-			ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->specularTextureMap, sync);
-			obj->getMaterial()->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_SPECULAR, tmp));
-		}
-		if (resource->second->alphaTextureMap != "") {
-			ResourceIMG *tmp = (ResourceIMG*)OBDManager->getResource(resource->second->alphaTextureMap, sync);
-			obj->getMaterial()->setTexture(new OBDTexture(OBDEnums::TextureTypes::TEXTURE_ALPHA, tmp));
-		}
+		it = pendingTextures.erase(it);
 	}
 }
 

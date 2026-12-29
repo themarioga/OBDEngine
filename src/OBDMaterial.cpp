@@ -180,3 +180,7 @@ glslMaterial *OBDMaterial::getGLSLMaterial() {
 glslTexture *OBDMaterial::getGLSLActiveTextures() {
 	return activeTextures;
 }
+
+std::weak_ptr<bool> OBDMaterial::getLife() {
+	return life;
+}

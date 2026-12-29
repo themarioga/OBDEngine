@@ -996,6 +996,56 @@ static void asyncLoads() {
 	}
 }
 
+// Without waiting: the textures appear in some later frame
+static void asyncTextures() {
+	Scene s;
+	auto mtl = [&]() { return (ResourceMTL*) s.engine->getResourceManager()->getResource("data/cube.mtl", true); };
+	auto create = [&]() {
+		OBDObject *o = s.engine->createObject(0, "data/shared.obj", false);
+		s.engine->loadObjectTexturesFromMTL(o, mtl(), false);
+		return o;
+	};
+	auto wait = [&](std::string path) {
+		for (int i = 0; i < 2000 && !s.engine->getResourceManager()->getLoadedResource(path); i++) {
+			s.draw();
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		CHECK(s.engine->getResourceManager()->getLoadedResource(path));
+	};
+
+	// Destroyed, or with another texture, before the image is loaded
+	OBDObject *o = create(), *destroyed = create(), *changed = create();
+	OBDAnimation *a = s.engine->createAnimation({"data/m.obj"}, "data/cube.mtl", false);
+	s.engine->loadAnimationTexturesFromMTL(a, mtl(), false);
+	CHECK(!o->getMaterial("checker")->getTexture(DIFFUSE));
+	OBDTexture *mine = s.engine->createTexture(DIFFUSE, "data/t.png");
+	changed->getMaterial("checker")->setTexture(mine);
+	delete destroyed;
+	CHECK(s.draw() == 4);
+
+	wait("data/checker.png");
+	s.draw();
+	OBDTexture *t = o->getMaterial("checker")->getTexture(DIFFUSE);
+	CHECK(t && t->getTexture() == s.engine->getResourceManager()->getLoadedResource("data/checker.png"));
+	CHECK(o->getMaterial("checker")->getGLSLActiveTextures()->diffuseTexture == 1);
+	CHECK(changed->getMaterial("checker")->getTexture(DIFFUSE) == mine);
+	CHECK(a->getMaterial()->getTexture(DIFFUSE));
+
+	// Already loaded: there is nothing to wait for
+	OBDObject *late = create();
+	CHECK(late->getMaterial("checker")->getTexture(DIFFUSE));
+
+	// The engine can be destroyed with textures pending
+	OBDObject *glass = s.engine->createObject(0, "data/glass.obj", false);
+	s.engine->loadObjectTexturesFromMTL(glass, mtl(), false);
+	delete late;
+	delete changed;
+	delete o;
+	delete a;
+	s.end();
+	delete glass;
+}
+
 static void failedLoads() {
 	ResourceManager m;
 	for (int i = 0; i < 2; i++) {
@@ -1021,7 +1071,7 @@ int main(int argc, char **argv) {
 		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
-		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

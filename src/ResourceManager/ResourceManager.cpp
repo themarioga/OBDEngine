@@ -125,11 +125,8 @@ void ResourceManager::loadResource(std::string path, bool sync) {
 
 Resource *ResourceManager::getResource(std::string path, bool sync) {
 	if (path.find(".") != std::string::npos) {
-		{
-			std::lock_guard<std::mutex> lock(mutex);
-			std::map<std::string, Resource*>::iterator it = resources.find(path);
-			if (it != resources.end()) return it -> second;
-		}
+		Resource *r = getLoadedResource(path);
+		if (r != nullptr) return r;
 		loadResource(path, sync);
 		if (sync) return getResource(path);
 		else return nullptr;
@@ -137,6 +134,12 @@ Resource *ResourceManager::getResource(std::string path, bool sync) {
         std::cerr << "Error: no se puede leer el archivo " << path << std::endl;
         exit(0);
 	}
+}
+
+Resource *ResourceManager::getLoadedResource(std::string path) {
+	std::lock_guard<std::mutex> lock(mutex);
+	std::map<std::string, Resource*>::iterator it = resources.find(path);
+	return it != resources.end() ? it -> second : nullptr;
 }
 
 //ToDo: release resource

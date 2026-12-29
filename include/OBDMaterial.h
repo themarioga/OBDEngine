@@ -9,6 +9,8 @@
 
 #include "ResourceManager/ResourceMTL.h"
 
+#include <memory>
+
 class OBDMaterial {
 	public:
 		/**
@@ -105,7 +107,14 @@ class OBDMaterial {
 		 * @return glslTexture* 
 		 */
 		glslTexture *getGLSLActiveTextures();
+		/**
+		 * @brief Expires when the material is destroyed. For whoever keeps a pointer to it
+		 * 
+		 */
+		std::weak_ptr<bool> getLife();
 	private:
+		std::shared_ptr<bool> life = std::make_shared<bool>(true);
+
 		std::string name;
 
         glslMaterial *material;
