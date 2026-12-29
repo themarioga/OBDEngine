@@ -31,7 +31,7 @@ OBDShaderProgram::~OBDShaderProgram() {
 	glDetachShader(pid, vertexShader->getShaderID());
 	glDetachShader(pid, fragmentShader->getShaderID());
 	glDeleteProgram(pid);
-	TEntity::cache.releaseLightsBuffer();
+	TEntity::cache.releaseProgram(pid);
 	// Each TShader deletes its own OpenGL shader
 	delete vertexShader;
 	delete fragmentShader;

@@ -66,6 +66,28 @@ class TMesh : public TEntity {
         void draw(const TMesh *previous);
 
         /**
+         * @brief Draw several copies of the mesh with one call. The buffer with their model matrices has
+         * to be bound to GL_ARRAY_BUFFER, and the program needs the attribute instanceModel.
+         * 
+         * @param previous mesh drawn just before, whose state can be reused, or nullptr
+         * @param count number of copies
+         * @param first position in the buffer of the first matrix
+         */
+        void drawInstances(const TMesh *previous, size_t count, size_t first);
+
+        /**
+         * @brief Whether the other mesh only differs in its matrix.
+         * 
+         */
+        bool isCopy(const TMesh&) const;
+
+        /**
+         * @brief Model matrix of the last visit.
+         * 
+         */
+        const glm::mat4 &getModelMatrix() const;
+
+        /**
          * @brief Meshes with similar keys share state. The transparent ones have the highest key.
          * 
          */
@@ -73,6 +95,7 @@ class TMesh : public TEntity {
     private:
         enum { DIFFUSE, OCLUSIONS, SPECULAR, ALPHA, TEXTURES };
 
+        void bindState(const TMesh *previous);
         void sendCamera();
         void bindMaterial();
 

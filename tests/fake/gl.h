@@ -17,10 +17,13 @@ extern int gl_tex_uploads, gl_tex_format, gl_tex_internal, gl_unpack, gl_swizzle
 extern int gl_mipmaps_after_upload;
 
 // State of each draw call
-struct gl_draw { unsigned program, vao; int lights; float diffuse[4], camera[3]; };
+struct gl_draw { unsigned program, vao; int lights; float diffuse[4], camera[3], model[16]; };
 extern struct gl_draw gl_log[4096];
 extern int gl_material_binds;
+extern int gl_instancing;       // Whether the new programs have the attribute instanceModel
+extern int gl_objects;          // Meshes drawn: more than gl_draws if there are instances
 
+int gl_enabled(void);           // Columns of instanceModel left enabled in any VAO
 int gl_live(int kind);
 const void *gl_uniform_buffer(int binding, long *size);
 void gl_reset(void);

@@ -11,7 +11,8 @@ TCache::TCache() {
 	lightsUsers = 0;
 	lightsPending = false;
 	frustumCulling = true;
-	shaderSwaps = 0;
+	instancesID = 0;
+	minInstances = 4;
 	meshSorting = true;
 	drawingFrame = false;
 }
@@ -48,6 +49,9 @@ std::vector<GLuint> TCache::generateAllIDs(GLuint programID) {
 	paramIDs[OBDEnums::OpenGLIDs::SAMPLER_SPECULAR] = glGetUniformLocation(programID, "textureSpecular");
 	paramIDs[OBDEnums::OpenGLIDs::SAMPLER_ALPHA] = glGetUniformLocation(programID, "textureAlpha");
 
+	paramIDs[OBDEnums::OpenGLIDs::INSTANCE_MODEL] = glGetAttribLocation(programID, "instanceModel");
+	paramIDs[OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID] = programID;
+
 	// Lights, in a single buffer for every program
 	if (lightsUsers == 0) {
 		glGenBuffers(1, &lightsID);
@@ -57,14 +61,19 @@ std::vector<GLuint> TCache::generateAllIDs(GLuint programID) {
 	}
 	lightsUsers++;
 
-    return std::vector<GLuint>(paramIDs, paramIDs + OBDEnums::OpenGLIDs::PARAMS);
+	std::vector<GLuint> v(paramIDs, paramIDs + OBDEnums::OpenGLIDs::PARAMS);
+	programs[programID] = v;
+    return v;
 }
 
-void TCache::releaseLightsBuffer() {
+void TCache::releaseProgram(GLuint programID) {
+	programs.erase(programID);
 	lightsUsers--;
 	if (lightsUsers == 0) {
 		glDeleteBuffers(1, &lightsID);
 		lightsID = 0;
+		if (instancesID != 0) glDeleteBuffers(1, &instancesID);
+		instancesID = 0;
 	}
 }
 
@@ -145,12 +154,28 @@ bool TCache::getFrustumCulling() {
 	return frustumCulling;
 }
 
-void TCache::enterShader() {
-	shaderSwaps++;
+void TCache::enterShader(GLuint programID) {
+	outerIDs.push_back(parameterIDs);
+	if (programID == 0) return;
+
+	// Each program has its own locations. The ones of a program not created with OBDShaderProgram are
+	// unknown, so it has to share them with the current one
+	std::map<GLuint, std::vector<GLuint>>::iterator it = programs.find(programID);
+	if (it != programs.end()) parameterIDs = it->second;
+	setID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID, programID);
+	glUseProgram(programID);
 }
 
 void TCache::leaveShader() {
-	shaderSwaps--;
+	GLuint inner = getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+	parameterIDs = outerIDs.back();
+	outerIDs.pop_back();
+	GLuint outer = getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+	if (outer != inner) glUseProgram(outer);
+}
+
+void TCache::setMinInstances(i32 n) {
+	minInstances = n;
 }
 
 void TCache::setMeshSorting(bool s) {
@@ -172,7 +197,7 @@ void TCache::endFrame() {
 }
 
 bool TCache::canQueue() {
-	return meshSorting && drawingFrame && shaderSwaps == 0;
+	return meshSorting && drawingFrame && outerIDs.empty();
 }
 
 void TCache::queueMesh(TMesh *m) {
@@ -187,17 +212,48 @@ void TCache::flushMeshes() {
 		return a.key != b.key ? a.key < b.key : a.order < b.order;
 	});
 
-	const TMesh *previous = nullptr;
-	for (std::vector<QueuedMesh>::iterator it = meshQueue.begin(); it != meshQueue.end(); ++it) {
-		it->mesh->draw(previous);
-		previous = it->mesh;
+	// Look for copies: consecutive meshes with the same geometry and material
+	meshGroups.clear();
+	instances.clear();
+	const bool instancing = (GLint) getID(OBDEnums::OpenGLIDs::INSTANCE_MODEL) != -1;
+	for (size_t i = 0, n; i < meshQueue.size(); i += n) {
+		n = 1;
+		if (!instancing) continue;
+		while (i + n < meshQueue.size() && meshQueue[i].mesh->isCopy(*meshQueue[i + n].mesh)) n++;
+		if ((i32) n < minInstances) continue;
+		MeshGroup g = {i, n, instances.size()};
+		meshGroups.push_back(g);
+		for (size_t k = i; k < i + n; k++) instances.push_back(meshQueue[k].mesh->getModelMatrix());
 	}
+
+	// The matrices of every group are sent at once
+	if (!instances.empty()) {
+		if (instancesID == 0) glGenBuffers(1, &instancesID);
+		glBindBuffer(GL_ARRAY_BUFFER, instancesID);
+		glBufferData(GL_ARRAY_BUFFER, instances.size() * sizeof(glm::mat4), instances.data(), GL_STREAM_DRAW);
+	}
+
+	const TMesh *previous = nullptr;
+	std::vector<MeshGroup>::iterator group = meshGroups.begin();
+	for (size_t i = 0; i < meshQueue.size();) {
+		TMesh *m = meshQueue[i].mesh;
+		if (group != meshGroups.end() && group->first == i) {
+			m->drawInstances(previous, group->count, group->instance);
+			i += group->count;
+			++group;
+		} else {
+			m->draw(previous);
+			i++;
+		}
+		previous = m;
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	meshQueue.clear();
 }
 
 bool TCache::canCull() {
-	return frustumCulling && shaderSwaps == 0;
+	return frustumCulling && outerIDs.empty();
 }
 
 std::stack<glm::mat4>& TCache::getMatrixStack() {

@@ -1,4 +1,6 @@
-// Usage: bench obj <n> | bench frame <objects> [--gpu] [--no-culling] [--no-sorting] [--overview]
+// Usage: bench obj <n> | bench frame <objects> [--gpu] [--no-culling] [--no-sorting] [--overview] [--old] [--group n] [--min n]
+// --old: vertex shader without instances. --group: only n copies have the same color.
+// --min: copies needed to draw them at once
 // --overview: every object is visible, instead of around one fifth of them
 // The frame ends with glFinish, so it includes the driver and the renderer.
 #include "OBDEngine.h"
@@ -28,12 +30,16 @@ int main(int argc, char **argv) {
 		return 0;
 	}
 
-	bool gpu = false, culling = true, sorting = true, overview = false;
+	bool gpu = false, culling = true, sorting = true, overview = false, old = false;
+	int group = 0;
 	for (int i = 3; i < argc; i++) {
 		if (std::string(argv[i]) == "--gpu") gpu = true;
 		if (std::string(argv[i]) == "--no-culling") culling = false;
 		if (std::string(argv[i]) == "--no-sorting") sorting = false;
 		if (std::string(argv[i]) == "--overview") overview = true;
+		if (std::string(argv[i]) == "--old") old = true;
+		if (std::string(argv[i]) == "--group") group = atoi(argv[i + 1]);
+		if (std::string(argv[i]) == "--min") TEntity::cache.setMinInstances(atoi(argv[i + 1]));
 	}
 	createContext(gpu);
 	createFramebuffer(1280, 720);
@@ -41,7 +47,7 @@ int main(int argc, char **argv) {
 	e.Init(1280, 720);
 	e.setFrustumCulling(culling);
 	e.setMeshSorting(sorting);
-	e.createShaderProgram("default", "../shaders/vertexShader.glsl", "../shaders/fragmentShader.glsl");
+	e.createShaderProgram("default", old ? "data/vertexOld.glsl" : "../shaders/vertexShader.glsl", "../shaders/fragmentShader.glsl");
 	e.setCurrentShaderProgram("default");
 	OBDCamera *c = e.createCamera(1000, 45);
 	c->setCameraPosition(glm::vec3(0, 20, 0));
@@ -54,7 +60,9 @@ int main(int argc, char **argv) {
 		c->setFarValue(10000);
 	}
 	for (int i = 0; i < n; i++) {
-		e.createObject(0, "data/cube.obj", true)->setPosition(glm::vec3(4 * (i % side - side / 2), 0, 4 * (i / side - side / 2)));
+		OBDObject *o = e.createObject(0, "data/cube.obj", true);
+		if (group) for (auto &m : *o->getMaterials()) m.second->getGLSLMaterial()->diffuseColor.r = (i / group) / (float) n;
+		o->setPosition(glm::vec3(4 * (i % side - side / 2), 0, 4 * (i / side - side / 2)));
 	}
 
 	for (int i = 0; i < 5; i++) e.draw();

@@ -60,18 +60,45 @@ void TMesh::endDraw() {
 }
 
 void TMesh::draw(const TMesh *previous) {
-	if (previous == nullptr) sendCamera();
+	bindState(previous);
 
+	// Each program uses the uniforms or the attribute
 	GLint mID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MODEL);
+	GLint mvID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MV);
+	GLint mvpID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MVP);
+	GLint instanceID = (GLint) cache.getID(OBDEnums::OpenGLIDs::INSTANCE_MODEL);
 	if (mID != -1) glUniformMatrix4fv(mID, 1, GL_FALSE, &modelMatrix[0][0]);
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MV), 1, GL_FALSE, &MV[0][0]);
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MVP), 1, GL_FALSE, &MVP[0][0]);
-
-	if (previous == nullptr || !sameMaterial(*previous)) bindMaterial();
+	if (mvID != -1) glUniformMatrix4fv(mvID, 1, GL_FALSE, &MV[0][0]);
+	if (mvpID != -1) glUniformMatrix4fv(mvpID, 1, GL_FALSE, &MVP[0][0]);
+	if (instanceID != -1) {
+		// The same value for every vertex, without a buffer. A matrix takes one attribute per column
+		for (i32 i = 0; i < 4; i++) glVertexAttrib4fv(instanceID + i, &modelMatrix[i][0]);
+	}
 
 	// Draw the triangles.
-	if (previous == nullptr || previous->mesh->VAO != mesh->VAO) glBindVertexArray(mesh->VAO);
 	glDrawElements(GL_TRIANGLES, mesh->num_indices, GL_UNSIGNED_INT, 0);
+}
+
+void TMesh::drawInstances(const TMesh *previous, size_t count, size_t first) {
+	bindState(previous);
+
+	const GLint instanceID = (GLint) cache.getID(OBDEnums::OpenGLIDs::INSTANCE_MODEL);
+	for (i32 i = 0; i < 4; i++) {
+		glEnableVertexAttribArray(instanceID + i);
+		glVertexAttribPointer(instanceID + i, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), BUFFER_OFFSET(first * sizeof(glm::mat4) + i * sizeof(glm::vec4)));
+		glVertexAttribDivisor(instanceID + i, 1);
+	}
+
+	glDrawElementsInstanced(GL_TRIANGLES, mesh->num_indices, GL_UNSIGNED_INT, 0, count);
+
+	// The VAO is shared with the meshes that are drawn one by one
+	for (i32 i = 0; i < 4; i++) glDisableVertexAttribArray(instanceID + i);
+}
+
+void TMesh::bindState(const TMesh *previous) {
+	if (previous == nullptr) sendCamera();
+	if (previous == nullptr || !sameMaterial(*previous)) bindMaterial();
+	if (previous == nullptr || previous->mesh->VAO != mesh->VAO) glBindVertexArray(mesh->VAO);
 }
 
 void TMesh::sendCamera() {
@@ -182,6 +209,14 @@ bool TMesh::sameMaterial(const TMesh &m) const {
 	return std::memcmp(&values, &m.values, sizeof(values)) == 0
 		&& std::memcmp(&textures, &m.textures, sizeof(textures)) == 0
 		&& std::memcmp(textureIDs, m.textureIDs, sizeof(textureIDs)) == 0;
+}
+
+bool TMesh::isCopy(const TMesh &m) const {
+	return mesh->VAO == m.mesh->VAO && mesh->num_indices == m.mesh->num_indices && sameMaterial(m);
+}
+
+const glm::mat4 &TMesh::getModelMatrix() const {
+	return modelMatrix;
 }
 
 uint64_t TMesh::getSortKey() const {

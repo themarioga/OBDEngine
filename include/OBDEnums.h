@@ -59,6 +59,9 @@ class OBDEnums {
             SAMPLER_SPECULAR,
             SAMPLER_ALPHA,
 
+            // Attribute with the model matrix, -1 if the program does not have it
+            INSTANCE_MODEL,
+
             PARAMS
         };
 };

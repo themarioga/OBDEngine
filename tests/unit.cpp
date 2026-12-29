@@ -584,6 +584,90 @@ static void sortingLimits() {
 	s.end();
 }
 
+// ---- Instancing --------------------------------------------------------------------------------------
+
+static void instancing() {
+	gl_instancing = 1;
+	Scene s;
+	s.camera->setCameraPosition(glm::vec3(5, 5, 60)); // Sees all of them
+	s.camera->setTargetPosition(glm::vec3(5, 0, 0));
+	std::vector<OBDObject*> objects;
+	auto add = [&](const char *path) {
+		OBDObject *o = s.engine->createObject(objects.size() + 1, path, true);
+		o->setPosition(glm::vec3(0.1 * objects.size(), 0, 0));
+		objects.push_back(o);
+	};
+	// The matrix of each object must reach its two meshes
+	auto positions = [&](size_t n, int meshes) {
+		std::map<int, int> found;
+		for (int i = 0; i < gl_objects; i++) found[std::round(gl_log[i].model[12] * 10)]++;
+		if (found.size() != n) return false;
+		for (auto &f : found) if (f.second != meshes) return false;
+		return true;
+	};
+
+	// Few copies: one by one
+	for (int i = 0; i < 3; i++) add("data/cube.obj");
+	CHECK(s.draw() == 6 && gl_objects == 6 && positions(3, 2));
+	int buffers = gl_live(LIVE_BUFFERS);
+	// Enough of them: one call for each mesh of the model
+	for (int i = 3; i < 100; i++) add("data/cube.obj");
+	CHECK(s.draw() == 2 && gl_objects == 200 && positions(100, 2));
+	CHECK(gl_enabled() == 0 && !gl_errors);
+	CHECK(gl_live(LIVE_BUFFERS) == buffers + 97 * 4 + 1);
+	CHECK(s.draw() == 2 && gl_objects == 200 && positions(100, 2));
+	int calls = gl_calls;
+	s.engine->setMeshSorting(false);
+	CHECK(s.draw() == 200 && positions(100, 2) && gl_calls > 20 * calls);
+	s.engine->setMeshSorting(true);
+
+	// One copy with another color is drawn apart, with its own matrix, using the same VAO
+	objects[50]->getMaterial("plain")->getGLSLMaterial()->diffuseColor = glm::vec4(0.25, 0, 0, 1);
+	CHECK(s.draw() == 3 && gl_objects == 200 && positions(100, 2));
+	for (int i = 0; i < 200; i++) if (gl_log[i].diffuse[0] == 0.25f) CHECK(std::round(gl_log[i].model[12] * 10) == 50);
+
+	// Copies that are deleted, hidden or out of the view
+	delete objects.back();
+	objects.pop_back();
+	objects[0]->setActive(false);
+	objects[1]->setPosition(glm::vec3(0, 0, 1000));
+	CHECK(s.draw() == 3 && gl_objects == 194 && positions(97, 2));
+
+	for (OBDObject *o : objects) delete o;
+	CHECK(s.draw() == 0);
+	s.end();
+}
+
+// Each program receives what it uses, also when they are of different kinds
+static void programKinds() {
+	Scene s; // Default program without instances
+	gl_instancing = 1;
+	OBDSceneNode *own = s.engine->createShaderedSceneNode("own", VERTEX, FRAGMENT);
+	gl_instancing = 0;
+	OBDSceneNode *inner = s.engine->createShaderedSceneNode(own, "inner", VERTEX, FRAGMENT);
+	OBDSceneNode *last = s.engine->createSceneNode(own);
+	std::vector<OBDObject*> objects;
+	for (OBDSceneNode *n : {own, inner, last}) {
+		OBDObject *o = s.engine->createObject(n, objects.size() + 1, "data/glass.obj", true);
+		o->setPosition(glm::vec3(1 + objects.size(), 0, 0));
+		objects.push_back(o);
+	}
+	CHECK(s.draw() == 3);
+	unsigned a = s.engine->getRegisteredShaderProgram("own")->getShaderProgram();
+	unsigned b = s.engine->getRegisteredShaderProgram("inner")->getShaderProgram();
+	for (int i = 0; i < 3; i++) {
+		if (gl_log[i].program == b) continue; // Uses uniforms, not the attribute
+		CHECK(gl_log[i].program == a); // Also after leaving the inner one
+		CHECK(gl_log[i].model[12] == 1 || gl_log[i].model[12] == 3);
+	}
+	CHECK((gl_log[0].program == b) + (gl_log[1].program == b) + (gl_log[2].program == b) == 1);
+	for (OBDObject *o : objects) delete o;
+	delete last;
+	delete inner;
+	delete own;
+	s.end();
+}
+
 // ---- Resources -----------------------------------------------------------------------------------
 
 static void asyncLoads() {
@@ -626,7 +710,7 @@ int main(int argc, char **argv) {
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
 		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
-		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

@@ -14,11 +14,16 @@
 int gl_draws, gl_calls, gl_uploads, gl_errors, gl_light_amount;
 int gl_tex_uploads, gl_tex_format, gl_tex_internal, gl_unpack = 4, gl_swizzle[4];
 int gl_mipmaps_after_upload;
-int gl_material_binds;
+int gl_material_binds, gl_instancing, gl_objects;
 struct gl_draw gl_log[4096];
 
 static unsigned program, vao;
-static float camera[3];
+static float camera[3], constant_model[16];
+#define ARRAY_BUFFER 0x8892
+#define INSTANCE_LOCATION 3
+static unsigned array_buffer;
+static struct { unsigned buffer; long offset; char enabled; } columns[MAX_NAMES][4]; // By VAO
+int gl_enabled(void) { int n = 0; for (int v = 0; v < MAX_NAMES; v++) for (int i = 0; i < 4; i++) n += columns[v][i].enabled; return n; }
 static char alive[LIVE_KINDS][MAX_NAMES];
 static unsigned last[LIVE_KINDS];
 static struct { void *data; long size; } buffers[MAX_NAMES];
@@ -36,7 +41,7 @@ const void *gl_uniform_buffer(int binding, long *size) {
 }
 
 void gl_reset(void) {
-	gl_material_binds = gl_draws = gl_calls = gl_uploads = gl_tex_uploads = gl_tex_format = gl_tex_internal = 0;
+	gl_objects = gl_material_binds = gl_draws = gl_calls = gl_uploads = gl_tex_uploads = gl_tex_format = gl_tex_internal = 0;
 	gl_mipmaps_after_upload = 0;
 	gl_unpack = 4;
 	memset(gl_swizzle, 0, sizeof(gl_swizzle));
@@ -81,6 +86,7 @@ void glDeleteBuffers(int n, const unsigned *p) {
 void glBindBuffer(unsigned target, unsigned b) {
 	gl_calls++;
 	if (target == UNIFORM_BUFFER) uniform_buffer = b;
+	if (target == ARRAY_BUFFER) array_buffer = b;
 }
 void glBindBufferBase(unsigned target, unsigned i, unsigned b) {
 	gl_calls++;
@@ -88,11 +94,12 @@ void glBindBufferBase(unsigned target, unsigned i, unsigned b) {
 	gl_material_binds += i == 2;
 }
 void glBufferData(unsigned target, long size, const void *data, unsigned usage) {
-	if (target != UNIFORM_BUFFER) return;
-	free(buffers[uniform_buffer].data);
-	buffers[uniform_buffer].data = calloc(1, size);
-	buffers[uniform_buffer].size = size;
-	if (data) memcpy(buffers[uniform_buffer].data, data, size);
+	if (target != UNIFORM_BUFFER && target != ARRAY_BUFFER) return;
+	unsigned b = target == UNIFORM_BUFFER ? uniform_buffer : array_buffer;
+	free(buffers[b].data);
+	buffers[b].data = calloc(1, size);
+	buffers[b].size = size;
+	if (data) memcpy(buffers[b].data, data, size);
 }
 void glBufferSubData(unsigned target, long offset, long size, const void *data) {
 	gl_calls++;
@@ -107,9 +114,11 @@ void glGetShaderiv(unsigned s, unsigned what, int *p) { *p = 0; }
 void glGetProgramiv(unsigned p, unsigned what, int *v) { *v = 0; }
 int glGetUniformLocation(unsigned program, const char *name) {
 	if (!strcmp(name, "lightAmount")) return LIGHT_AMOUNT_LOCATION;
+	if (gl_instancing) return !strcmp(name, "M") || !strcmp(name, "MV") || !strcmp(name, "MVP") ? -1 : 5;
 	if (!strcmp(name, "M") || !strcmp(name, "V") || !strcmp(name, "P")) return -1;
 	return 5;
 }
+int glGetAttribLocation(unsigned program, const char *name) { return gl_instancing ? INSTANCE_LOCATION : -1; }
 unsigned glGetUniformBlockIndex(unsigned program, const char *name) { return 0; }
 // The engine only uses it for the position of the camera
 void glUniform3fv(int location, int n, const float *v) { gl_calls++; memcpy(camera, v, sizeof(camera)); }
@@ -139,9 +148,35 @@ void glDrawElements(void) {
 	memcpy(d.camera, camera, sizeof(camera));
 	// The diffuse color is the second vec4 of the material
 	if (buffers[bindings[2]].size >= 32) memcpy(d.diffuse, (char*) buffers[bindings[2]].data + 16, 16);
-	if (gl_draws < 4096) gl_log[gl_draws] = d;
+	memcpy(d.model, constant_model, sizeof(constant_model));
+	if (gl_objects < 4096) gl_log[gl_objects] = d;
+	gl_objects++;
 	gl_calls++;
 	gl_draws++;
+}
+void glVertexAttrib4fv(unsigned i, const float *v) { gl_calls++; memcpy(constant_model + 4 * (i - INSTANCE_LOCATION), v, 16); }
+void glEnableVertexAttribArray(unsigned i) { gl_calls++; if (i >= INSTANCE_LOCATION) columns[vao][i - INSTANCE_LOCATION].enabled = 1; }
+void glDisableVertexAttribArray(unsigned i) { gl_calls++; if (i >= INSTANCE_LOCATION) columns[vao][i - INSTANCE_LOCATION].enabled = 0; }
+void glVertexAttribPointer(unsigned i, int n, unsigned type, unsigned char normalized, int stride, const void *offset) {
+	gl_calls++;
+	if (i < INSTANCE_LOCATION) return;
+	columns[vao][i - INSTANCE_LOCATION].buffer = array_buffer;
+	columns[vao][i - INSTANCE_LOCATION].offset = (long) offset;
+}
+void glVertexAttribDivisor(unsigned i, unsigned n) { gl_calls++; }
+// One entry of the log for each copy, with its own matrix
+void glDrawElementsInstanced(unsigned mode, int count, unsigned type, const void *offset, int instances) {
+	int first = gl_objects;
+	for (int k = 0; k < instances; k++) {
+		glDrawElements();
+		for (int i = 0; i < 4; i++) {
+			long at = columns[vao][i].offset + k * 64;
+			if (!columns[vao][i].enabled || at + 16 > buffers[columns[vao][i].buffer].size) { gl_errors++; continue; }
+			if (first + k < 4096) memcpy(gl_log[first + k].model + 4 * i, (char*) buffers[columns[vao][i].buffer].data + at, 16);
+		}
+	}
+	gl_draws -= instances - 1;
+	gl_calls -= instances - 1;
 }
 void glDrawArrays(void) { gl_calls++; gl_draws++; }
 
@@ -164,9 +199,7 @@ IGNORED(glCompileShader)
 IGNORED(glCullFace)
 IGNORED(glDepthFunc)
 IGNORED(glDetachShader)
-IGNORED(glDisableVertexAttribArray)
 IGNORED(glEnable)
-IGNORED(glEnableVertexAttribArray)
 IGNORED(glGetProgramInfoLog)
 IGNORED(glGetShaderInfoLog)
 IGNORED(glLinkProgram)
@@ -175,4 +208,3 @@ IGNORED(glShaderSource)
 IGNORED(glTexParameteri)
 IGNORED(glTexSubImage2D)
 IGNORED(glUniformBlockBinding)
-IGNORED(glVertexAttribPointer)

@@ -1,5 +1,5 @@
 // Draws reference scenes with the real shaders and compares them with reference/*.tga.
-// Usage: image --list | image <scene> [--update]. Must be run from the folder tests/.
+// Usage: image --list | image <scene>[:old] [--update]. Must be run from the folder tests/.
 #include "OBDEngine.h"
 #include <stb_image/stb_image.h>
 
@@ -15,6 +15,9 @@
 #define SHADERS "../shaders/"
 
 typedef std::vector<unsigned char> Pixels;
+
+// Vertex shader of the default program, and the one of the scene mixed for its own node
+static std::string vertexShader = SHADERS "vertexShader.glsl", ownVertexShader = "data/vertexOld.glsl";
 
 static OBDEngine *engine;
 static OBDCamera *camera;
@@ -100,7 +103,7 @@ static void mixed() {
 	object("data/cube.obj", glm::vec3(-3, 0, 0), glm::vec3(0, 30, 0));
 
 	OBDSceneNode *middle = engine->createSceneNode();
-	OBDSceneNode *own = engine->createShaderedSceneNode(middle, "own", SHADERS "vertexShader.glsl", SHADERS "fragmentShader.glsl");
+	OBDSceneNode *own = engine->createShaderedSceneNode(middle, "own", ownVertexShader, SHADERS "fragmentShader.glsl");
 	object(own, "data/cube.obj", glm::vec3(0, 0, -2), glm::vec3(0, 45, 0));
 	object("data/glass.obj", glm::vec3(2, 0, 2), glm::vec3(0, 10, 0));
 	object("data/cube.obj", glm::vec3(3, 0, -1), glm::vec3(0, 60, 0));
@@ -200,8 +203,14 @@ int main(int argc, char **argv) {
 	if (argc < 2) return 2;
 	std::string name = argv[1];
 	if (name == "--list") {
-		for (auto &s : scenes) printf("%s\n", s.first.c_str());
+		for (auto &s : scenes) printf("%s\n%s:old\n", s.first.c_str(), s.first.c_str());
 		return 0;
+	}
+	// The same scene with the vertex shader without instances: applications may have copies of it
+	std::string test = name;
+	if (name.size() > 4 && name.substr(name.size() - 4) == ":old") {
+		name.resize(name.size() - 4);
+		std::swap(vertexShader, ownVertexShader);
 	}
 	if (!scenes.count(name)) return 2;
 
@@ -210,7 +219,7 @@ int main(int argc, char **argv) {
 	createFramebuffer(W, H);
 	engine = new OBDEngine();
 	engine->Init(W, H);
-	engine->createShaderProgram("default", SHADERS "vertexShader.glsl", SHADERS "fragmentShader.glsl");
+	engine->createShaderProgram("default", vertexShader, SHADERS "fragmentShader.glsl");
 	engine->setCurrentShaderProgram("default");
 	camera = engine->createCamera(1000, 45);
 	scenes[name]();
@@ -229,7 +238,7 @@ int main(int argc, char **argv) {
 		CHECK(data && w == W && h == H);
 		int different = compare(p, Pixels(data, data + W * H * 3), TOLERANCE);
 		if (different) printf("%d different pixels\n", different);
-		if (different > MAX_DIFFERENT_PIXELS) save("build/" + name + ".tga", p);
+		if (different > MAX_DIFFERENT_PIXELS) save("build/" + test + ".tga", p);
 		CHECK(different <= MAX_DIFFERENT_PIXELS);
 		checkOptimizations(name == "transparency" || name == "mixed");
 	}

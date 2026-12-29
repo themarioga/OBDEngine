@@ -29,10 +29,10 @@ class TCache {
         std::vector<GLuint> generateAllIDs(GLuint);
 
         /**
-         * @brief Stop using the lights buffer, which is shared by every program. The last program to
-         * release it deletes it. Must be called once per call to generateAllIDs.
+         * @brief Forget a program. The last one deletes the buffers shared by all of them: lights and
+         * instances. Must be called once per call to generateAllIDs.
          */
-        void releaseLightsBuffer();
+        void releaseProgram(GLuint);
 
         /**
          * @brief Set the All I Ds object
@@ -146,13 +146,14 @@ class TCache {
         bool getFrustumCulling();
 
         /**
-         * @brief The nodes drawn from now on, until leaveShader, use another program. Can be nested.
+         * @brief The nodes drawn from now on, until leaveShader, use another program, or the current one
+         * if it is 0. Can be nested.
          * 
          */
-        void enterShader();
+        void enterShader(GLuint);
 
         /**
-         * @brief End of the nodes that use another program.
+         * @brief End of the nodes that use another program. Goes back to the previous one.
          * 
          */
         void leaveShader();
@@ -208,6 +209,12 @@ class TCache {
         void flushMeshes();
 
         /**
+         * @brief Set how many copies of a mesh are needed to draw them with a single call.
+         * 
+         */
+        void setMinInstances(i32);
+
+        /**
          * @brief Get the Matrix Stack object
          * 
          * @return std::stack<glm::mat4>& 
@@ -244,7 +251,10 @@ class TCache {
 		bool lightsPending;
 
 		bool frustumCulling;
-		i32 shaderSwaps;
+
+		// Locations of every program, and of the ones left by enterShader
+		std::map<GLuint, std::vector<GLuint>> programs;
+		std::vector<std::vector<GLuint>> outerIDs;
 
 		struct QueuedMesh {
 			uint64_t key;
@@ -254,6 +264,16 @@ class TCache {
 		std::vector<QueuedMesh> meshQueue;
 		bool meshSorting;
 		bool drawingFrame;
+
+		// Copies of a mesh in the queue. The vectors are kept to reuse their memory
+		struct MeshGroup {
+			size_t first, count;
+			size_t instance; // Position of its first matrix in instances
+		};
+		std::vector<MeshGroup> meshGroups;
+		std::vector<glm::mat4> instances;
+		GLuint instancesID;
+		i32 minInstances;
         std::vector<glslLight> *lights;
 };
 
