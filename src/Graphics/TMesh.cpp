@@ -1,23 +1,26 @@
 #include "TMesh.h"
 
+#include <cstring>
+
 TMesh::TMesh(glslMesh *r, OBDMaterial *m) : TEntity() {
 	mesh = r;
 	material = m;
 
 	modelMatrix = glm::mat4(1.0f);
 
+	uploadedMaterial = *material->getGLSLMaterial();
+	uploadedTextures = *material->getGLSLActiveTextures();
+
 	// Material
 	glGenBuffers(1, &materialID);
 	glBindBuffer(GL_UNIFORM_BUFFER, materialID);
-	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslMaterial), material->getGLSLMaterial(), GL_DYNAMIC_DRAW); // ¿?
-	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslMaterial), material->getGLSLMaterial()); // ¿?
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslMaterial), &uploadedMaterial, GL_DYNAMIC_DRAW);
 	glBindBufferBase(GL_UNIFORM_BUFFER, 2, materialID);
 
 	// Textures
 	glGenBuffers(1, &textureID);
 	glBindBuffer(GL_UNIFORM_BUFFER, textureID);
-	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslTexture), material->getGLSLActiveTextures(), GL_DYNAMIC_DRAW); // ¿?
-	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslTexture), material->getGLSLActiveTextures()); // ¿?
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslTexture), &uploadedTextures, GL_DYNAMIC_DRAW);
 	glBindBufferBase(GL_UNIFORM_BUFFER, 3, textureID);
 }
 
@@ -28,6 +31,9 @@ TMesh::~TMesh() {
 }
 
 void TMesh::beginDraw() { 
+	// Lights visited since the last upload
+	cache.uploadLights();
+
 	// Fetch matrices
 	glm::mat4 pM = *cache.getProjectionMatrix();
 	glm::mat4 vM = *cache.getViewMatrix();
@@ -36,23 +42,22 @@ void TMesh::beginDraw() {
 	// Multiply matrices 
 	glm::mat4 MV = vM * modelMatrix;
 	glm::mat4 MVP = pM * vM * modelMatrix;
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MODEL), 1, GL_FALSE, &modelMatrix[0][0]);
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_VIEW), 1, GL_FALSE, &vM[0][0]);
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_PROJECTION), 1, GL_FALSE, &pM[0][0]);
+	// M, V and P are optional: only send the ones the program uses
+	GLint mID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MODEL);
+	GLint vID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_VIEW);
+	GLint pID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_PROJECTION);
+	if (mID != -1) glUniformMatrix4fv(mID, 1, GL_FALSE, &modelMatrix[0][0]);
+	if (vID != -1) glUniformMatrix4fv(vID, 1, GL_FALSE, &vM[0][0]);
+	if (pID != -1) glUniformMatrix4fv(pID, 1, GL_FALSE, &pM[0][0]);
 	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MV), 1, GL_FALSE, &MV[0][0]);
 	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MVP), 1, GL_FALSE, &MVP[0][0]);
 
 	// Camera
 	glUniform3fv(cache.getID(OBDEnums::OpenGLIDs::CAMERA_POSITION), 1, &cache.getCameraPosition()[0]);
 
-	//Send material
-	glBindBuffer(GL_UNIFORM_BUFFER, materialID);
-	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslMaterial), material->getGLSLMaterial()); // ¿?
+	// Send material and textures, only if they changed since the last upload
+	uploadMaterial();
 	glBindBufferBase(GL_UNIFORM_BUFFER, 2, materialID);
-
-	//Send textures
-	glBindBuffer(GL_UNIFORM_BUFFER, textureID);
-	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslTexture), material->getGLSLActiveTextures()); //¿?
 	glBindBufferBase(GL_UNIFORM_BUFFER, 3, textureID);
 
 	i32 loadedTextures = 0;
@@ -95,17 +100,24 @@ void TMesh::beginDraw() {
 }
 
 void TMesh::endDraw() {
-	// Free textures off the buffers.
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, 0);
-	glActiveTexture(GL_TEXTURE1);
-	glBindTexture(GL_TEXTURE_2D, 0);
-	glActiveTexture(GL_TEXTURE2);
-	glBindTexture(GL_TEXTURE_2D, 0);
-	glActiveTexture(GL_TEXTURE3);
-	glBindTexture(GL_TEXTURE_2D, 0);
-	glActiveTexture(GL_TEXTURE4);
-	glBindTexture(GL_TEXTURE_2D, 0);
+	// Textures stay bound: every entity binds the ones it samples before drawing
+}
+
+void TMesh::uploadMaterial() {
+	// Compared by value: the material can be edited or replaced at any time
+	const glslMaterial *m = material->getGLSLMaterial();
+	if (std::memcmp(&uploadedMaterial, m, sizeof(glslMaterial)) != 0) {
+		uploadedMaterial = *m;
+		glBindBuffer(GL_UNIFORM_BUFFER, materialID);
+		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslMaterial), &uploadedMaterial);
+	}
+
+	const glslTexture *t = material->getGLSLActiveTextures();
+	if (std::memcmp(&uploadedTextures, t, sizeof(glslTexture)) != 0) {
+		uploadedTextures = *t;
+		glBindBuffer(GL_UNIFORM_BUFFER, textureID);
+		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslTexture), &uploadedTextures);
+	}
 }
 
 void TMesh::setMaterial(OBDMaterial *m) {

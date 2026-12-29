@@ -45,6 +45,12 @@ class TMesh : public TEntity {
          */
         OBDMaterial *getMaterial();
     private:
+        /**
+         * @brief Update the material buffers if the material changed since the last upload.
+         * 
+         */
+        void uploadMaterial();
+
         glslMesh *mesh;
         OBDMaterial *material;
 
@@ -52,6 +58,10 @@ class TMesh : public TEntity {
         
         GLuint materialID;
         GLuint textureID;
+
+        // Contents of the buffers
+        glslMaterial uploadedMaterial;
+        glslTexture uploadedTextures;
 };
 
 #endif

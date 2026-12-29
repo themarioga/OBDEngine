@@ -20,9 +20,21 @@ TCubemapTexture::TCubemapTexture(std::vector<ResourceIMG *> textures) {
 	// ... which requires mipmaps. Generate them automatically.
 	glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
 
+	// Rows are tightly packed, whatever their width
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+	// Greyscale images only have red (and green, used as alpha): read them as grey instead of red
+	if (textures[0]->getChannels() == 1) {
+		GLint swizzle[] = {GL_RED, GL_RED, GL_RED, GL_ONE};
+		glTexParameteriv(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+	} else if (textures[0]->getChannels() == 2) {
+		GLint swizzle[] = {GL_RED, GL_RED, GL_RED, GL_GREEN};
+		glTexParameteriv(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+	}
+
 	for (int i = 0; i < textures.size(); i++){
 		if (textures[i]->getChannels() == 1)
-			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_R, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_R, GL_UNSIGNED_BYTE, textures[i]->getResource());
+			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RED, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RED, GL_UNSIGNED_BYTE, textures[i]->getResource());
 		else if (textures[i]->getChannels() == 2)
 			glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RG, textures[i]->getWidth(), textures[i]->getHeight(), 0, GL_RG, GL_UNSIGNED_BYTE, textures[i]->getResource());
 		else if (textures[i]->getChannels() == 3)

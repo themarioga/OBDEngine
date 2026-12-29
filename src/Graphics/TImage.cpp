@@ -54,13 +54,6 @@ TImage::~TImage(){
 }
 
 void TImage::beginDraw(){
-	for (int i = 0; i < 4; i++){
-		for (int j = 0; j < 4; j++){
-			std::cout << m[i][j] << " ";
-		}
-		std::cout << std::endl;
-	}
-		std::cout << std::endl;
 	glm::mat4 mvp = vp * m;
 	glUniformMatrix4fv(mvpID, 1, GL_FALSE, glm::value_ptr(mvp));
 

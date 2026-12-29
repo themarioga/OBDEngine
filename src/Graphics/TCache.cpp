@@ -8,6 +8,7 @@ TCache::TCache() {
 	matrixStack.push(glm::mat4(1.0f));
 	lightsID = 0;
 	lightsUsers = 0;
+	lightsPending = false;
 }
 
 TCache::~TCache() {
@@ -104,6 +105,25 @@ GLuint TCache::getLightsBuffer(){
 
 std::vector<glslLight> *TCache::getLights() {
     return lights;
+}
+
+void TCache::addLight(const glslLight &l) {
+	lights->push_back(l);
+	lightsPending = true;
+}
+
+void TCache::uploadLights() {
+	if (!lightsPending) return;
+	lightsPending = false;
+
+	// The buffer has room for MAX_LIGHTS: the rest are ignored
+	i32 lightNumber = std::min((i32) lights->size(), (i32) MAX_LIGHTS);
+	if (lightNumber == 0) return;
+
+	glUniform1i(getID(OBDEnums::OpenGLIDs::LIGHT_AMOUNT), lightNumber);
+	glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
+	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslLight) * lightNumber, lights->data());
+	glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightsID);
 }
 
 std::stack<glm::mat4>& TCache::getMatrixStack() {

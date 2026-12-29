@@ -9,6 +9,8 @@ TShaderSwapper::~TShaderSwapper() {
 }
 
 void TShaderSwapper::beginDraw() {
+	// Pending lights belong to the program in use until now
+	cache.uploadLights();
 	if (programID != 0) glUseProgram(programID);
 }
 

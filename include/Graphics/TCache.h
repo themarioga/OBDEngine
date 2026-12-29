@@ -112,6 +112,19 @@ class TCache {
         std::vector<glslLight> *getLights();
 
         /**
+         * @brief Add a light to the current frame. It is not sent to the GPU until uploadLights.
+         * 
+         */
+        void addLight(const glslLight&);
+
+        /**
+         * @brief Send the lights to the current program, if any was added since the last call.
+         * Must be called before drawing with them and before changing the program.
+         * 
+         */
+        void uploadLights();
+
+        /**
          * @brief Get the Matrix Stack object
          * 
          * @return std::stack<glm::mat4>& 
@@ -144,6 +157,7 @@ class TCache {
 
 		GLuint lightsID;
 		i32 lightsUsers;
+		bool lightsPending;
         std::vector<glslLight> *lights;
 };
 
