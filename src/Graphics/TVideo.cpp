@@ -89,16 +89,23 @@ void TVideo::endDraw(){
 
 bool TVideo::readFrame() {
 	int error;
+	data->frameFinished = 0;
 	error = av_read_frame(data->pFormatCtx, data->packet);
-	if (error == 0) {
-		//Todo bien, todo correcto
-	} else if (error == AVERROR_EOF) {
-		if(loop) {
-			std::cout << "Reiniciando" << std::endl;
-			// Read the first packet again: an empty one would tell the decoder that the video is over
-			if (!seekFrame(0) || av_read_frame(data->pFormatCtx, data->packet) != 0) return false;
-		} else return false;
-	} else {
+	if (error == AVERROR_EOF) {
+		// The decoder can still hold some frames: an empty packet makes it return them, one per call
+		av_packet_unref(data->packet);
+		decode(data->pCodecCtx, data->pFrame, &data->frameFinished, data->packet);
+		if (data->frameFinished) {
+			uploadFrame();
+			return true;
+		}
+
+		if (!loop) return false;
+
+		std::cout << "Reiniciando" << std::endl;
+		// Read the first packet again: an empty one would tell the decoder that the video is over
+		if (!seekFrame(0) || av_read_frame(data->pFormatCtx, data->packet) != 0) return false;
+	} else if (error != 0) {
 		std::cerr << "Error " << error << " al leer el frame" << std::endl;
 		return false;
 	}
@@ -108,17 +115,7 @@ bool TVideo::readFrame() {
 		decode(data->pCodecCtx, data->pFrame, &data->frameFinished, data->packet);
 		
 		// Did we get a video frame?
-		if(data->frameFinished) {
-			// Convert the image from its native format to RGB
-			sws_scale(data->sws_ctx, (uint8_t const * const *)data->pFrame->data,
-					data->pFrame->linesize, 0, data->pCodecCtx->height,
-					data->pFrameRGB->data, data->pFrameRGB->linesize);
-			
-			glBindTexture(GL_TEXTURE_2D, frame_tex);
-			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, data->pCodecCtx->width, 
-				data->pCodecCtx->height, GL_RGB, GL_UNSIGNED_BYTE, 
-				data->pFrameRGB->data[0]);
-		}
+		if(data->frameFinished) uploadFrame();
 	}
 	
 	// Free the packet that was allocated by av_read_frame
@@ -127,9 +124,22 @@ bool TVideo::readFrame() {
 	return true;
 }
 
+void TVideo::uploadFrame() {
+	// Convert the image from its native format to RGB
+	sws_scale(data->sws_ctx, (uint8_t const * const *)data->pFrame->data,
+			data->pFrame->linesize, 0, data->pCodecCtx->height,
+			data->pFrameRGB->data, data->pFrameRGB->linesize);
+
+	glBindTexture(GL_TEXTURE_2D, frame_tex);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, data->pCodecCtx->width,
+		data->pCodecCtx->height, GL_RGB, GL_UNSIGNED_BYTE,
+		data->pFrameRGB->data[0]);
+}
+
 bool TVideo::seekFrame(int s_frame) {
    int flags = AVSEEK_FLAG_FRAME;
-   if (s_frame < data->pFrame->pkt_dts)
+   // Once the video is over there is no current frame, so its time is unknown
+   if (data->pFrame->pkt_dts == AV_NOPTS_VALUE || s_frame < data->pFrame->pkt_dts)
    {
        flags |= AVSEEK_FLAG_BACKWARD;
    }
@@ -164,8 +174,9 @@ int TVideo::decode(AVCodecContext *avctx, AVFrame *frame, int *got_frame, AVPack
         ret = avcodec_send_packet(avctx, pkt);
         // In particular, we don't expect AVERROR(EAGAIN), because we read all
         // decoded frames with avcodec_receive_frame() until done.
-        if (ret < 0)
-            return ret == AVERROR_EOF ? 0 : ret;
+        // AVERROR_EOF means that it is already returning its last frames.
+        if (ret < 0 && ret != AVERROR_EOF)
+            return ret;
     }
 
     ret = avcodec_receive_frame(avctx, frame);

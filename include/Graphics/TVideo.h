@@ -48,6 +48,8 @@ class TVideo : public TEntity {
 		bool seekFrame(int s_frame);
 	private:
 		bool readFrame();
+		// Uploads the decoded frame to the texture
+		void uploadFrame();
 		int decode(AVCodecContext *avctx, AVFrame *frame, int *got_frame, AVPacket *pkt);
 
 		bool play;
