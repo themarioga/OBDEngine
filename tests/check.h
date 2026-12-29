@@ -1,4 +1,4 @@
-// The engine reports its errors with exit(0), so a test only passes if it reaches PASS()
+// A test only passes if it reaches PASS(), whatever its exit code
 #pragma once
 
 #include <cstdio>

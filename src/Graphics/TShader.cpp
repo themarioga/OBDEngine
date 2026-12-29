@@ -19,15 +19,17 @@ TShader::TShader(ResourceGLSL *s) {
     // Check shader Shader
     glGetShaderiv(shaderID, GL_COMPILE_STATUS, &shaderResult);
     glGetShaderiv(shaderID, GL_INFO_LOG_LENGTH, &shaderInfoLogLength);
+    std::string log;
     if (shaderInfoLogLength > 0) {
         std::vector<char> shaderErrorMessage(shaderInfoLogLength+1);
         glGetShaderInfoLog(shaderID, shaderInfoLogLength, NULL, &shaderErrorMessage[0]);
-        std::cerr << (shaderResult == GL_TRUE ? "Aviso: " : "Error: ") << &shaderErrorMessage[0] << std::endl;
+        log = &shaderErrorMessage[0];
     }
     if (shaderResult != GL_TRUE) {
-        std::cerr << "Error: no se pudo compilar el shader" << std::endl;
-        exit(0);
+        glDeleteShader(shaderID);
+        throw OBDError("no se pudo compilar el shader\n" + log);
     }
+    if (!log.empty()) std::cerr << "Aviso: " << log << std::endl;
 }
 
 TShader::~TShader() {

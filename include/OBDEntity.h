@@ -109,6 +109,12 @@ class OBDEntity {
 		 */
 		virtual void refreshModelMatrix(glm::mat4);
 
+		/**
+		 * @brief update the box used to select this entity, if it has one. OBDSceneNode::getCollisionID does it
+		 * 
+		 */
+		virtual void refreshBoundingBox();
+
          /**
          * @brief Get the First Node object
          * 
@@ -131,6 +137,9 @@ class OBDEntity {
 		 * 
 		 */
 		OBDEntity();
+
+		// The matrix it is drawn with: its transformations and the ones of everything above it
+		glm::mat4 getWorldMatrix();
 
 		OBDSceneNode *parent;
 

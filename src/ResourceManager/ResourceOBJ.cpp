@@ -30,8 +30,7 @@ void ResourceOBJ::load(const char *path) {
     
     bool loadout = loader.LoadFile(path);
     if (!loadout) {
-        std::cerr << "Error: no se pudo abrir el fichero " << path << std::endl;
-        exit(0);
+        throw OBDError(std::string("no se pudo abrir el fichero ") + path);
     }
 
     defaultMaterialPath = loader.pathToMaterial;

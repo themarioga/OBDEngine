@@ -7,6 +7,7 @@
 
 OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string path){
 	data = new VideoData();
+	videoNode = nullptr;
 
 	// Initalizing these to NULL prevents segfaults!
 	data->pFormatCtx = NULL;
@@ -18,18 +19,29 @@ OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string 
 	data->buffer = NULL;
 	data->sws_ctx = NULL;
 
+	try {
+		open(path);
+	} catch (...) {
+		release();
+		throw;
+	}
+
+	//Create the node
+    videoNode = new TNode(new TVideo(program->getShaderProgram(), data));
+    parent->addChild(videoNode);
+}
+
+void OBDVideo::open(std::string path) {
 	int error = 0;
 
 	// open video
 	if((error = avformat_open_input(&data->pFormatCtx, path.c_str(), NULL, NULL)) != 0) {
-		std::cerr << "Error: failed to open file: " << path.c_str() << std::endl;
-		exit(0);
+		throw OBDError("failed to open file: " + path);
 	}
 	
 	// find stream info
 	if(avformat_find_stream_info(data->pFormatCtx, NULL) < 0) {
-		std::cerr << "Error: failed to get stream info" << std::endl;
-		exit(0);
+		throw OBDError("failed to get stream info");
 	}
 	
 	// dump debug info
@@ -44,43 +56,37 @@ OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string 
 		}
 	}
 	if(data->videoStream==-1) {
-		std::cerr << "Error: Didn't find a video stream" << std::endl;
-		exit(0);
+		throw OBDError("Didn't find a video stream");
 	}
 	
 	// Find the decoder for the video stream
 	AVCodecParameters *codecpar = data->pFormatCtx->streams[data->videoStream]->codecpar;
 	data->pCodec=avcodec_find_decoder(codecpar->codec_id);
 	if(data->pCodec==NULL) {
-		std::cerr << "Error: Unsupported codec!" << std::endl;
-		exit(0);
+		throw OBDError("Unsupported codec!");
 	}
 	// Create the decoder context from the stream parameters
 	data->pCodecCtx = avcodec_alloc_context3(data->pCodec);
 	if(data->pCodecCtx == NULL || avcodec_parameters_to_context(data->pCodecCtx, codecpar) < 0) {
-		std::cerr << "Error: Couldn't create codec context" << std::endl;
-		exit(0);
+		throw OBDError("Couldn't create codec context");
 	}
 
 	// Open codec
 	if(avcodec_open2(data->pCodecCtx, data->pCodec, NULL) < 0){
-		std::cerr << "Error: Couldn't open codec context" << std::endl;
-		exit(0);
+		throw OBDError("Couldn't open codec context");
 	}
 	
 	// Allocate the packet and the video frame
 	data->packet = av_packet_alloc();
 	data->pFrame = av_frame_alloc();
 	if(data->packet == NULL || data->pFrame == NULL){
-		std::cerr << "Error: Couldn't allocate packet or frame" << std::endl;
-		exit(0);
+		throw OBDError("Couldn't allocate packet or frame");
 	}
 	
 	// Allocate an AVFrame structure
 	data->pFrameRGB = av_frame_alloc();
 	if(data->pFrameRGB == NULL){
-		std::cerr << "Error: Couldn't allocate frame" << std::endl;
-		exit(0);
+		throw OBDError("Couldn't allocate frame");
 	}
 
 	data->pFrameRGB->width = data->pCodecCtx->width;
@@ -109,13 +115,13 @@ OBDVideo::OBDVideo(OBDSceneNode* parent, OBDShaderProgram *program, std::string 
 		NULL,
 		NULL
 	);
-
-	//Create the node
-    videoNode = new TNode(new TVideo(program->getShaderProgram(), data));
-    parent->addChild(videoNode);
 }
 
 OBDVideo::~OBDVideo(){
+	release();
+}
+
+void OBDVideo::release() {
 	// Free the RGB image
 	if (data->buffer) av_free(data->buffer);
 	if (data->pFrameRGB) av_frame_free(&data->pFrameRGB);

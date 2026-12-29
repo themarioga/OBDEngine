@@ -19,8 +19,7 @@ void ResourceIMG::load(const char *path) {
         STBI_default
     );
     if (!resource) {
-        std::cerr << "Error: no se pudo leer la imagen '" << path << "'." << std::endl;
-        exit(0);
+        throw OBDError(std::string("no se pudo leer la imagen '") + path + "'");
     } 
 }
 

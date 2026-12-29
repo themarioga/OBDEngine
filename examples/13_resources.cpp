@@ -30,6 +30,15 @@ int main() {
 
 	// true: wait until it is loaded
 	ResourceManager *resources = engine->getResourceManager();
+
+	// What cannot be loaded throws an OBDError. If nobody catches it, the program ends. Without waiting, it is
+	// engine->draw() that throws it
+	try {
+		engine->createObject(50, "data/missing.obj", true);
+	} catch (OBDError &e) {
+		std::cout << "Going on without it: " << e.what() << std::endl;
+	}
+
 	json &scene = *((ResourceJSON*) resources->getResource("data/scene.json", true))->getJSON();
 	std::vector<OBDObject*> objects;
 	for (json &o : scene["objects"]) {

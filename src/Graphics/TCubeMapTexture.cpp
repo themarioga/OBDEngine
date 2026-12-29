@@ -3,8 +3,7 @@
 
 TCubemapTexture::TCubemapTexture(std::vector<ResourceIMG *> textures) {
 	if (textures.size() != 6) {
-		std::cerr << "Error: una textura de cubo debe tener 6 texturas" << std::endl;
-		exit(0);
+		throw OBDError("una textura de cubo debe tener 6 texturas");
 	}
 
 	glGenTextures(1, &textureID);

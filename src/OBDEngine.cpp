@@ -123,21 +123,21 @@ OBDSceneNode* OBDEngine::createSceneNode(OBDSceneNode* layer) {
 OBDObject* OBDEngine::createObject(u32 id, std::string mesh, bool autoload) {
     ResourceOBJ *obj = (ResourceOBJ*)OBDManager->getResource(mesh, true);
     ResourceMTL *mtl = (ResourceMTL*)OBDManager->getResource(obj->getDefaultMaterialPath(), true);
-    OBDObject *tempObject = new OBDObject(defaultSceneNode, id, obj, mtl);
-	if (autoload) loadObjectTexturesFromMTL(tempObject, mtl, true);
-    return tempObject;
+    std::unique_ptr<OBDObject> tempObject(new OBDObject(defaultSceneNode, id, obj, mtl));
+	if (autoload) loadObjectTexturesFromMTL(tempObject.get(), mtl, true);
+    return tempObject.release();
 }
 
 OBDObject* OBDEngine::createObject(OBDSceneNode* layer, u32 id, std::string mesh, bool autoload) {
     ResourceOBJ *obj = (ResourceOBJ*)OBDManager->getResource(mesh, true);
     ResourceMTL *mtl = (ResourceMTL*)OBDManager->getResource(obj->getDefaultMaterialPath(), true);
-    OBDObject *tempObject = new OBDObject(layer, id, obj, mtl);
-	if (autoload) loadObjectTexturesFromMTL(tempObject, mtl, true);
-    return tempObject;
+    std::unique_ptr<OBDObject> tempObject(new OBDObject(layer, id, obj, mtl));
+	if (autoload) loadObjectTexturesFromMTL(tempObject.get(), mtl, true);
+    return tempObject.release();
 }
 
 OBDAnimation* OBDEngine::createAnimation(std::vector<std::string> objects, std::string material, bool autoload) {
-	std::vector<ResourceOBJ*> *objs = new std::vector<ResourceOBJ*>();
+	std::unique_ptr<std::vector<ResourceOBJ*>> objs(new std::vector<ResourceOBJ*>());
 	objs->reserve(objects.size());
 	for (int i = 0; i< objects.size(); i++) {
 		ResourceOBJ *obj = (ResourceOBJ*)OBDManager->getResource(objects[i], true);
@@ -145,13 +145,13 @@ OBDAnimation* OBDEngine::createAnimation(std::vector<std::string> objects, std::
 	}
     ResourceMTL *mtl = (ResourceMTL*)OBDManager->getResource(material, true);
 
-	OBDAnimation *tempAnim = new OBDAnimation(defaultSceneNode, objs, mtl);
-	if (autoload) loadAnimationTexturesFromMTL(tempAnim, mtl, true);
-    return tempAnim;
+	std::unique_ptr<OBDAnimation> tempAnim(new OBDAnimation(defaultSceneNode, objs.release(), mtl));
+	if (autoload) loadAnimationTexturesFromMTL(tempAnim.get(), mtl, true);
+    return tempAnim.release();
 }
 
 OBDAnimation* OBDEngine::createAnimation(OBDSceneNode* layer, std::vector<std::string> objects, std::string material, bool autoload) {
-	std::vector<ResourceOBJ*> *objs = new std::vector<ResourceOBJ*>();
+	std::unique_ptr<std::vector<ResourceOBJ*>> objs(new std::vector<ResourceOBJ*>());
 	objs->reserve(objects.size());
 	for (int i = 0; i< objects.size(); i++) {
 		ResourceOBJ *obj = (ResourceOBJ*)OBDManager->getResource(objects[i], true);
@@ -159,9 +159,9 @@ OBDAnimation* OBDEngine::createAnimation(OBDSceneNode* layer, std::vector<std::s
 	}
     ResourceMTL *mtl = (ResourceMTL*)OBDManager->getResource(material, true);
 	
-	OBDAnimation *tempAnim = new OBDAnimation(layer, objs, mtl);
-	if (autoload) loadAnimationTexturesFromMTL(tempAnim, mtl, true);
-    return tempAnim;
+	std::unique_ptr<OBDAnimation> tempAnim(new OBDAnimation(layer, objs.release(), mtl));
+	if (autoload) loadAnimationTexturesFromMTL(tempAnim.get(), mtl, true);
+    return tempAnim.release();
 }
 
 OBDTerrain *OBDEngine::createTerrain(std::string heightMap, f32 y_offset, f32 y_scale, i32 step) {
@@ -170,6 +170,10 @@ OBDTerrain *OBDEngine::createTerrain(std::string heightMap, f32 y_offset, f32 y_
 
 OBDTerrain *OBDEngine::createTerrain(OBDSceneNode* layer, std::string heightMap, f32 y_offset, f32 y_scale, i32 step) {
 	return new OBDTerrain(layer, heightMap, y_offset, y_scale, step);
+}
+
+OBDParticleSystem* OBDEngine::createParticleSystem(OBDSceneNode* layer, glm::vec3 pos) {
+    return new OBDParticleSystem(layer, pos);
 }
 
 OBDBillboard* OBDEngine::createBillboard(OBDSceneNode* layer, OBDShaderProgram *p, glm::vec3 pos, glm::vec2 size) {

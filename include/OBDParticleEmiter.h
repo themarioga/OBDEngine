@@ -3,6 +3,8 @@
 
 #include "Graphics/TParticle.h"
 
+#include <random>
+
 /**
  * @brief The different types of OBDParticleEmiter.
  * 
@@ -27,13 +29,13 @@ class OBDParticleEmiter {
         ~OBDParticleEmiter();
 
         /**
-         * @brief Draws the particles passed by parameter.
+         * @brief Create the particles of the time since the last call, around the origin. The system places them.
          * 
-         * @param now is the time in miliseconds when the method is called.
-         * @param lastCall is the time in miliseconds when the method was called the last time.
-         * @param std::vector<TParticle*> are the particles that are going to be drawn.
+         * @param now current time, in milliseconds.
+         * @param lastCall time of the last call.
+         * @param particles list where they are added.
          */
-        void emit(i32 now, i32 lastCall, std::vector<TParticle*>);
+        void emit(i32 now, i32 lastCall, std::vector<TParticle*> &particles);
 
         /**
          * @brief Get the type of OBDParticleEmiter.
@@ -216,6 +218,14 @@ class OBDParticleEmiter {
 
         //True when the OBDParticleEmiter is active and false in other case.
         bool active;
+
+        //Part of the next particle that is already due.
+        f32 pending;
+
+        std::mt19937 generator;
+
+        //Between both values.
+        f32 random(f32, f32);
 };
 
 #endif

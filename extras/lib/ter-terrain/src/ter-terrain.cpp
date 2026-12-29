@@ -1,5 +1,7 @@
 #include "ter-terrain.h"
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -33,8 +35,7 @@ void TerTerrain::setHeightsFromTexture(const char *path, float y_offset, float y
 	);
 
 	if (!data) {
-		printf("Failed to load heightmap image %s.\n", path);
-		exit(0);
+		throw std::runtime_error(std::string("Failed to load heightmap image ") + path);
 	}
 	
 	uint8_t *pixels = (uint8_t *) data;

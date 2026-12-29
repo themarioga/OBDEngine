@@ -60,6 +60,18 @@ void OBDEntity::refreshModelMatrix(glm::mat4 parent) {
 	inverse_model_matrix = glm::inverse(model_matrix);
 }
 
+void OBDEntity::refreshBoundingBox() {
+}
+
+glm::mat4 OBDEntity::getWorldMatrix() {
+	glm::mat4 world(1.0f);
+	for (TNode *n = getLastNode(); n != nullptr; n = n->getParent()) {
+		TTransform *t = dynamic_cast<TTransform*>(n->getEntity());
+		if (t != nullptr) world = t->getMatrix() * world;
+	}
+	return world;
+}
+
 void OBDEntity::translate(glm::vec3 p) {
 	TTransform* t = (TTransform*) translationNode -> getEntity();
 	t -> translate(p);

@@ -110,11 +110,11 @@ void glBufferSubData(unsigned target, long offset, long size, const void *data) 
 	else memcpy((char*) buffers[uniform_buffer].data + offset, data, size);
 }
 
-// Shaders always compile. Only lightAmount and the matrices nobody uses have their own location
+// Shaders compile unless gl_broken. Only lightAmount and the matrices nobody uses have their own location
 // 0x8B84 is GL_INFO_LOG_LENGTH; the rest, the result of compiling and linking
-int gl_info_log;
-void glGetShaderiv(unsigned s, unsigned what, int *p) { *p = what == 0x8B84 ? gl_info_log : 1; }
-void glGetProgramiv(unsigned p, unsigned what, int *v) { *v = what == 0x8B84 ? gl_info_log : 1; }
+int gl_info_log, gl_broken;
+void glGetShaderiv(unsigned s, unsigned what, int *p) { *p = what == 0x8B84 ? gl_info_log : gl_broken != 1; }
+void glGetProgramiv(unsigned p, unsigned what, int *v) { *v = what == 0x8B84 ? gl_info_log : gl_broken != 2; }
 int glGetUniformLocation(unsigned program, const char *name) {
 	if (!strcmp(name, "lightAmount")) return LIGHT_AMOUNT_LOCATION;
 	if (gl_instancing) return !strcmp(name, "M") || !strcmp(name, "MV") || !strcmp(name, "MVP") ? -1 : 5;

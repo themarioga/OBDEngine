@@ -40,13 +40,29 @@ class TParticleSystem : public TEntity {
         /**
          * @brief Get the particles of the system particle.
          * 
-         * @return std::vector<TParticle*> that is going to be the value of particles variable.
+         * @return the list itself: whoever takes a particle out of it has to delete it.
          */
-        std::vector<TParticle*> getParticles();
+        std::vector<TParticle*> &getParticles();
 
     private:
         //Particles of the particle system.
         std::vector<TParticle*> particles;
+
+        // Two triangles for each particle, rebuilt in each frame
+        struct Vertex {
+            glm::vec3 position;
+            glm::vec4 color;
+            glm::vec2 uv;
+        };
+        std::vector<Vertex> vertices;
+        std::vector<std::pair<f32, TParticle*>> sorted;
+
+        GLuint VAO;
+        GLuint VBO;
+
+        // Program that the location belongs to
+        GLuint program;
+        GLint viewProjectionID;
 };
 
 #endif

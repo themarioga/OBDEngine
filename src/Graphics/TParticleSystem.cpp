@@ -1,15 +1,75 @@
 #include "TParticleSystem.h"
 
 TParticleSystem::TParticleSystem() : TEntity() {
+    program = 0;
+    viewProjectionID = -1;
 
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*) offsetof(Vertex, position));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*) offsetof(Vertex, color));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*) offsetof(Vertex, uv));
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 TParticleSystem::~TParticleSystem() {
     setParticles(std::vector<TParticle*>());
+    glDeleteBuffers(1, &VBO);
+    glDeleteVertexArrays(1, &VAO);
 }
 
 void TParticleSystem::beginDraw() {
+    if (particles.empty()) return;
+    cache.flushMeshes();
 
+    GLuint current = cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+    if (current != program) {
+        program = current;
+        viewProjectionID = glGetUniformLocation(program, "VP");
+        if (viewProjectionID == -1) std::cerr << "Aviso: las particulas deben colgar de un nodo con su propio shader" << std::endl;
+    }
+    if (viewProjectionID == -1) return;
+
+    // From back to front, because they are transparent
+    const glm::mat4 &view = *cache.getViewMatrix();
+    const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]), back(view[0][2], view[1][2], view[2][2]);
+    sorted.clear();
+    for (std::vector<TParticle*>::iterator it = particles.begin(); it != particles.end(); ++it) {
+        sorted.push_back(std::make_pair(glm::dot(back, (*it)->getPosition()), *it));
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), [](const std::pair<f32, TParticle*> &a, const std::pair<f32, TParticle*> &b) {
+        return a.first < b.first;
+    });
+
+    static const glm::vec2 corners[] = {glm::vec2(0, 0), glm::vec2(1, 0), glm::vec2(1, 1), glm::vec2(0, 0), glm::vec2(1, 1), glm::vec2(0, 1)};
+    vertices.clear();
+    for (size_t i = 0; i < sorted.size(); i++) {
+        TParticle *p = sorted[i].second;
+        const glm::vec3 center = p->getPosition(), x = right * p->getSize().x, y = up * p->getSize().y;
+        const glm::vec4 color = p->getColor().getRGBA();
+        for (i32 c = 0; c < 6; c++) {
+            Vertex v = {center + x * (corners[c].x - 0.5f) + y * (corners[c].y - 0.5f), color, corners[c]};
+            vertices.push_back(v);
+        }
+    }
+
+    glUniformMatrix4fv(viewProjectionID, 1, GL_FALSE, &cache.getViewProjectionMatrix()[0][0]);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), vertices.data(), GL_STREAM_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    // The scene hides them, but they do not hide anything
+    glDepthMask(GL_FALSE);
+    glBindVertexArray(VAO);
+    glDrawArrays(GL_TRIANGLES, 0, vertices.size());
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
 }
 
 void TParticleSystem::endDraw() {
@@ -24,6 +84,6 @@ void TParticleSystem::setParticles(std::vector<TParticle*> newParticles) {
     particles = newParticles;
 }
 
-std::vector<TParticle*> TParticleSystem::getParticles() {
+std::vector<TParticle*> &TParticleSystem::getParticles() {
     return particles;
 }

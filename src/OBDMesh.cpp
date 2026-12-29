@@ -18,10 +18,11 @@ OBDMesh::~OBDMesh() {
 
 void OBDMesh::refreshBoundingBox() {
 	// The box that contains the eight corners, wherever they are after rotating
+	const glm::mat4 world = getWorldMatrix();
 	glm::vec3 min, max;
 	for (i32 i = 0; i < 8; i++) {
 		glm::vec4 corner(i & 1 ? aabbMax.x : aabbMin.x, i & 2 ? aabbMax.y : aabbMin.y, i & 4 ? aabbMax.z : aabbMin.z, 1);
-		glm::vec3 p(model_matrix * corner);
+		glm::vec3 p(world * corner);
 		min = i == 0 ? p : glm::min(min, p);
 		max = i == 0 ? p : glm::max(max, p);
 	}

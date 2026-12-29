@@ -76,9 +76,10 @@ void OBDObject::refreshBoundingBox() {
 			i->second->refreshBoundingBox();
 			matrix.merge(matrix, i->second->getBoundingBox());
 		}
+		bool moved = matrix.lowerBound != boundingBox.lowerBound || matrix.upperBound != boundingBox.upperBound;
 		boundingBox = matrix;
 
-		if (parent != nullptr) {
+		if (parent != nullptr && moved) {
 			parent -> refreshBoundingBox(ID, boundingBox);
 		}
 	}
@@ -140,6 +141,7 @@ std::map<std::string, OBDMaterial*> *OBDObject::getMaterials() {
 }
 
 aabb::AABB OBDObject::getBoundingBox() {
+	refreshBoundingBox();
 	return boundingBox;
 }
 

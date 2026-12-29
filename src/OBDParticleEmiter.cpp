@@ -1,6 +1,11 @@
 #include "OBDParticleEmiter.h"
 
 OBDParticleEmiter::OBDParticleEmiter() {
+    // Each emitter has its own sequence, the same one in every execution
+    static u32 emitters = 0;
+    generator.seed(++emitters);
+    pending = 0;
+
     type = ParticleEmiterType::Point;
     active = true;
 
@@ -22,8 +27,40 @@ OBDParticleEmiter::~OBDParticleEmiter() {
     delete maxStartColor;
 }
 
-void OBDParticleEmiter::emit(i32 now, i32 lastCall, std::vector<TParticle*> particles) {
+f32 OBDParticleEmiter::random(f32 min, f32 max) {
+    return min + (max - min) * ((f32) generator() / (f32) std::mt19937::max());
+}
 
+void OBDParticleEmiter::emit(i32 now, i32 lastCall, std::vector<TParticle*> &particles) {
+    // After a long pause, the oldest ones would already be dead
+    const i32 elapsed = std::min(now - lastCall, std::max(minLifeTime, maxLifeTime));
+    const f32 perSecond = random(minParticlesPerSecond, maxParticlesPerSecond);
+    if (!active || elapsed <= 0 || perSecond <= 0) return;
+
+    pending += perSecond * elapsed / 1000;
+    const i32 amount = pending;
+    pending -= amount;
+
+    // Two vectors perpendicular to the direction, to move away from it
+    const f32 speed = glm::length(direction);
+    const glm::vec3 forward = speed > 0 ? direction / speed : glm::vec3(0, 1, 0);
+    const glm::vec3 side = glm::normalize(glm::cross(forward, std::abs(forward.x) < 0.9f ? glm::vec3(1, 0, 0) : glm::vec3(0, 1, 0)));
+    const glm::vec3 other = glm::cross(forward, side);
+
+    const glm::vec4 white(1);
+    const glm::vec4 maxColor = maxStartColor ? maxStartColor->getRGBA() : minStartColor ? minStartColor->getRGBA() : white;
+    const glm::vec4 minColor = minStartColor ? minStartColor->getRGBA() : maxColor;
+
+    for (i32 i = 0; i < amount; i++) {
+        // Spread over the elapsed time instead of all at once
+        const i32 start = now - elapsed + (i32) ((double) elapsed * (i + 1) / amount);
+        const i32 end = start + (i32) random(minLifeTime, maxLifeTime);
+        const f32 angle = glm::radians((f32) maxAngle) * std::sqrt(random(0, 1)), around = random(0, glm::radians(360.0f));
+        const glm::vec3 d = speed * (std::cos(angle) * forward + std::sin(angle) * (std::cos(around) * side + std::sin(around) * other));
+        const glm::vec2 size = glm::mix(minStartSize, maxStartSize, random(0, 1));
+        const OBDColor color(glm::mix(minColor, maxColor, random(0, 1)));
+        particles.push_back(new TParticle(color, color, end, start, glm::vec3(0), d, d, size, size));
+    }
 }
 
 ParticleEmiterType OBDParticleEmiter::getType() {

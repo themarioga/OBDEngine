@@ -19,8 +19,7 @@ void ResourceMTL::load(const char *path) {
 
     bool loadout = loader.LoadMaterials(path);
     if (!loadout) {
-        std::cerr << "Error: no se pudo abrir el fichero " << path << std::endl;
-        exit(0);
+        throw OBDError(std::string("no se pudo abrir el fichero ") + path);
     }
 
 	std::string p(path);

@@ -133,6 +133,21 @@ static void orthographic() {
 	look(glm::vec3(3, 4, 9), glm::vec3(0, 0, 0));
 }
 
+// Behind and in front of a cube, and also where they cannot be drawn
+static void particles() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
+	object("data/cube.obj", glm::vec3(0, 0, 0), glm::vec3(0, 30, 0));
+	OBDSceneNode *own = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
+	for (OBDSceneNode *node : {own, engine->getDefaultLayer()}) {
+		OBDParticleSystem *p = engine->createParticleSystem(node, glm::vec3(-4, 0, -4));
+		p->createPointEmitter(glm::vec3(0.004, 0.002, 0.004), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 10, glm::vec2(0.8, 0.8));
+		p->addAffector(new OBDGravityAffector(glm::vec3(0, -2, 0)));
+		p->addAffector(new OBDFadeOutAffector(1000, OBDColor(1, 0, 0, 0)));
+		for (int i = 0; i < 100; i++) p->update(20);
+	}
+	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
+}
+
 // Many copies around the camera, most of them out of sight, and every material of a group
 static void crowd() {
 	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 20, 0));
@@ -218,7 +233,7 @@ static void checkLights() {
 int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
-		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd},
+		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];

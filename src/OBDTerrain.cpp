@@ -5,7 +5,12 @@
 OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32 y_scale, i32 step) : OBDEntity(parent) {
 	//Generate terrainmesh
 	terrain = new TerTerrain();
-	terrain->setHeightsFromTexture(path.c_str(), y_offset, y_scale, step);
+	try {
+		terrain->setHeightsFromTexture(path.c_str(), y_offset, y_scale, step);
+	} catch (std::exception&) {
+		delete terrain;
+		throw OBDError("no se pudo leer el mapa de alturas '" + path + "'");
+	}
 	terrain->buildMesh();
 
 	vbo = new std::vector<f32>(terrain->vertices, terrain->vertices+(terrain->num_vertices*8));

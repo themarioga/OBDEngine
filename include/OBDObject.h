@@ -33,7 +33,8 @@ class OBDObject : public OBDEntity {
 		void refreshModelMatrix(glm::mat4);
 
 		/**
-		 * @brief 
+		 * @brief Update the box used to select it. There is no need to call it: getBoundingBox and
+		 * OBDSceneNode::getCollisionID do it
 		 * 
 		 */
 		void refreshBoundingBox();
@@ -81,7 +82,8 @@ class OBDObject : public OBDEntity {
         std::map<std::string, OBDMaterial*> *getMaterials();
 
 		/**
-		 * @brief Get the Bounding Box object
+		 * @brief Get the box that contains the object where it is now, in coordinates of the world. Only if
+		 * its identifier is not 0
 		 * 
 		 * @return aabb::AABB 
 		 */

@@ -12,6 +12,7 @@
 #include "OBDLight.h"
 #include "OBDMaterial.h"
 #include "OBDObject.h"
+#include "OBDParticleSystem.h"
 #include "OBDSceneNode.h"
 #include "OBDShaderProgram.h"
 #include "OBDSkybox.h"
@@ -155,6 +156,16 @@ class OBDEngine {
 		 * @return OBDTerrain* 
 		 */
 		OBDTerrain *createTerrain(OBDSceneNode*, std::string, f32 y_offset, f32 y_scale, i32 step);
+
+        /**
+         * @brief Create a system of particles, without emitter: call its createPointEmitter or setEmiter, and its
+         * update in each frame
+         * 
+         * @param scene node with the shader of the particles. See createShaderedSceneNode
+         * @param position of the emitter
+         * @return OBDParticleSystem* 
+         */
+        OBDParticleSystem* createParticleSystem(OBDSceneNode*, glm::vec3);
 
         /**
          * @brief create a new billboard

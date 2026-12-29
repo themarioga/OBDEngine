@@ -23,4 +23,4 @@ make test DEPS="/ruta/include /ruta/include/x86_64-linux-gnu"
 - `make reference` regenera las referencias. Úsalo solo cuando el resultado **deba** cambiar, y revisa las diferencias antes del commit.
 - Al usar una función nueva de OpenGL hay que añadirla a `fake/gl.c`.
 - `aabbtree` no está en el repositorio: `stubs/` tiene un sustituto mínimo.
-- El motor termina con código 0 también al fallar, así que una prueba solo pasa si llega a `PASS()`.
+- Una prueba solo pasa si llega a `PASS()`, sea cual sea su código de salida.

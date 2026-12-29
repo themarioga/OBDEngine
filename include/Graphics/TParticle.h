@@ -20,6 +20,16 @@ class TParticle {
         void setSize(glm::vec2);
         void setStartSize(glm::vec2);
 
+        OBDColor getColor();
+        OBDColor getStartColor();
+        i32 getEndTime();
+        i32 getStartTime();
+        glm::vec3 getPosition();
+        glm::vec3 getStartDirection();
+        glm::vec3 getDirection();
+        glm::vec2 getSize();
+        glm::vec2 getStartSize();
+
     private:
         OBDColor color;
         OBDColor startColor;

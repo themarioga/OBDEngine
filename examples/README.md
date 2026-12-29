@@ -28,8 +28,7 @@ Se ejecutan desde esta carpeta, porque las rutas de los datos son relativas. Se 
 | `13_resources` | Escena en JSON y carga de modelos en otro hilo |
 | `14_performance` | 3.600 objetos; activar y desactivar las optimizaciones |
 | `15_video` | Vídeo con FFmpeg, a la velocidad correcta |
-
-No hay ejemplo de partículas porque `OBDParticleSystem` está sin terminar.
+| `16_particles` | Fuego, fuente y nieve con partículas, y un afector propio |
 
 ## Dependencias
 
@@ -41,13 +40,14 @@ sudo apt install g++ make libglfw3-dev libgl-dev libglm-dev nlohmann-json3-dev \
 ```
 
 - Si las cabeceras están en otra carpeta: `make DEPS="/ruta/include /otra/ruta"`.
-- `aabbtree` no está en el repositorio. Por defecto se usa el sustituto de los tests, que devuelve todas las cajas y no solo las que toca el rayo; `08_picking` funciona con los dos. Para usar la real: `make AABBTREE=/carpeta/que/contiene/aabbtree`.
+- `aabbtree` no está en el repositorio. Por defecto se usa el sustituto de los tests, que guarda las cajas en una lista en vez de en un árbol: es más lento si hay muchas. Para usar la real: `make AABBTREE=/carpeta/que/contiene/aabbtree`.
 
 ## Cosas del motor que conviene saber
 
 - **Transformaciones:** cada entidad se escala, gira y se mueve, en ese orden, y después se le aplica lo mismo de su nodo de escena. Ver `02_transforms`.
 - **Shaders propios:** `fragmentShader.glsl` espera la posición y la normal en coordenadas del mundo. Si tienes una copia antigua de `vertexShader.glsl`, actualízala a la vez.
-- **Errores:** si falta un fichero, el motor lo escribe en la terminal y termina.
+- **Errores:** si falta un fichero o un shader no compila, el motor lanza `OBDError`. Si no se captura, el programa termina. Las cargas en otro hilo lo lanzan desde `draw()`. Ver `13_resources`.
+- **Selección:** la caja de cada objeto lo sigue siempre, y el rayo va en coordenadas del mundo. Ver `08_picking`.
 
 ## Datos
 

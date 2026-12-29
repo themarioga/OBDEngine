@@ -20,8 +20,7 @@ void ResourceGLSL::load(const char *path) {
     } else if (fragmentFound != std::string::npos) {
         type = OBDEnums::ShaderType::FRAGMENT;
     } else {
-        std::cerr << "Error: tipo de shader desconocido, utiliza la palabra vertex o fragment en el nombre para su reconocimiento." << std::endl;
-        exit(0);
+        throw OBDError("tipo de shader desconocido (" + file_path + "), utiliza la palabra vertex o fragment en el nombre para su reconocimiento");
     }
 
     std::ifstream shaderStream(file_path, std::ios::in);
@@ -31,8 +30,7 @@ void ResourceGLSL::load(const char *path) {
         shaderCode = sstr.str();
         shaderStream.close();
     } else {
-        std::cerr << "Error: imposible abrir el shader, revisa la ruta y los permisos." << std::endl;
-        exit(0);
+        throw OBDError("imposible abrir el shader " + file_path + ", revisa la ruta y los permisos");
     }
 }
 

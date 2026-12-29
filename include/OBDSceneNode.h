@@ -71,9 +71,10 @@ class OBDSceneNode : public OBDEntity {
 		void removeBoundingBox(u32);
 
 		/**
-		 * @brief Get the Collision I D object
+		 * @brief Get the objects created in this node whose box is touched by a line, without any order
 		 * 
-		 * @return u32 
+		 * @param line in coordinates of the world
+		 * @return their identifiers
 		 */
 		std::vector<u32> getCollisionID(OBDLine);
 

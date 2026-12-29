@@ -5,7 +5,7 @@ TParticle::TParticle(OBDColor newColor, OBDColor newStartColor, i32 newEndTime, 
     startColor = newStartColor;
 
     endTime = newEndTime;
-    //i32 startTime = newStartTime;
+    startTime = newStartTime;
 
     position = newPosition;
     startDirection = newStartDirection;
@@ -52,4 +52,40 @@ void TParticle::setSize(glm::vec2 newSize) {
 
 void TParticle::setStartSize(glm::vec2 newStartSize) {
     startSize = newStartSize;
+}
+
+OBDColor TParticle::getColor() {
+    return color;
+}
+
+OBDColor TParticle::getStartColor() {
+    return startColor;
+}
+
+i32 TParticle::getEndTime() {
+    return endTime;
+}
+
+i32 TParticle::getStartTime() {
+    return startTime;
+}
+
+glm::vec3 TParticle::getPosition() {
+    return position;
+}
+
+glm::vec3 TParticle::getStartDirection() {
+    return startDirection;
+}
+
+glm::vec3 TParticle::getDirection() {
+    return direction;
+}
+
+glm::vec2 TParticle::getSize() {
+    return size;
+}
+
+glm::vec2 TParticle::getStartSize() {
+    return startSize;
 }

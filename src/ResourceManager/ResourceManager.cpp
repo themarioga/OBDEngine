@@ -94,8 +94,7 @@ Resource *ResourceManager::createResource(std::string path) {
         r.reset(new ResourceIMG());
     } else {
 		// Format is not currently supported
-        std::cerr << "Error: extension no soportada (" << extension << ") en el archivo '" << path << "'." << std::endl;
-        exit(0);
+        throw OBDError("extension no soportada (" + extension + ") en el archivo '" + path + "'");
     }
 	r -> load(path.c_str());
 	return r.release();
@@ -118,8 +117,7 @@ void ResourceManager::loadResource(std::string path, bool sync) {
 			push(path);
 		}
 	} else {
-        std::cerr << "Error: no se puede leer el archivo " << path << std::endl;
-        exit(0);
+        throw OBDError("no se puede leer el archivo " + path);
 	}
 }
 
@@ -131,8 +129,7 @@ Resource *ResourceManager::getResource(std::string path, bool sync) {
 		if (sync) return getResource(path);
 		else return nullptr;
 	} else {
-        std::cerr << "Error: no se puede leer el archivo " << path << std::endl;
-        exit(0);
+        throw OBDError("no se puede leer el archivo " + path);
 	}
 }
 

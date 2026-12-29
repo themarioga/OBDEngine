@@ -26,20 +26,19 @@ int main() {
 		u32 id = objects.size() + 1;
 		OBDObject *o = engine->createObject(id, "data/cube.obj", true);
 		o->setPosition(glm::vec3(3 * x, 0, 3 * z));
-		// The box used to select it does not follow the object: update it each time it moves. It does not
-		// take into account the scene node
-		o->refreshModelMatrix(glm::mat4(1));
-		o->refreshBoundingBox();
 		objects[id] = o;
 	}
 
 	OBDObject *selected = nullptr;
 	while (example.running()) {
+		// The boxes follow the objects, and also their scene nodes
+		for (auto &o : objects) o.second->setPosition(glm::vec3(o.second->getPosition().x, 0.6 * std::sin(2 * example.time + o.first), o.second->getPosition().z));
+
 		if (example.clicked()) {
 			if (selected) selected->getMaterial("crate")->setDiffuseColor(OBDColor(1, 1, 1));
 			selected = nullptr;
 
-			// Every object whose box may touch the line, without any order: look for the closest one
+			// Every object of the node whose box touches the line, without any order: look for the closest one
 			OBDLine line = engine->getRaycastFromScreenCoordinates(example.mouse());
 			f32 closest = 1;
 			for (u32 id : engine->getDefaultLayer()->getCollisionID(line)) {

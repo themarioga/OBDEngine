@@ -59,6 +59,11 @@ void OBDSceneNode::removeBoundingBox(u32 id) {
 }
 
 std::vector<u32> OBDSceneNode::getCollisionID(OBDLine ray) {
+	// They, or any node above them, may have moved
+	for (std::vector<OBDEntity*>::iterator i = dependents.begin(); i != dependents.end(); ++i) {
+		(*i)->refreshBoundingBox();
+	}
+
 	aabb::Ray r;
 	r.rayStart = ray.start;
 	r.rayEnd = ray.end;

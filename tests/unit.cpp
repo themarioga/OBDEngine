@@ -11,6 +11,8 @@
 #include "check.h"
 #include "fake/gl.h"
 
+extern bool ffmpeg_no_decoder;
+
 #define VERTEX "data/vertex.glsl"
 #define FRAGMENT "data/fragment.glsl"
 
@@ -46,7 +48,7 @@ struct Scene {
 
 struct Affector : OBDParticleAffector {
 	std::vector<int> data = std::vector<int>(50);
-	void affect(std::vector<TParticle*>) {}
+	void affect(i32, i32, const std::vector<TParticle*>&) {}
 };
 
 static const OBDEnums::TextureTypes DIFFUSE = OBDEnums::TextureTypes::TEXTURE_DIFFUSE;
@@ -311,8 +313,6 @@ static void hierarchy() {
 	CHECK(at(center, glm::vec3(5, 0, 0)) && at(x, glm::vec3(5, 2, 0)));
 
 	// Boxes: the cube goes from -1 to 1
-	o->refreshModelMatrix(glm::mat4(1));
-	o->refreshBoundingBox();
 	aabb::AABB box = o->getBoundingBox();
 	CHECK(glm::distance(box.lowerBound, glm::vec3(4, -2, -1)) < 1e-4 && glm::distance(box.upperBound, glm::vec3(6, 2, 1)) < 1e-4);
 
@@ -1046,6 +1046,213 @@ static void asyncTextures() {
 	delete glass;
 }
 
+// The boxes used to select the objects follow them, whatever moves
+static void selection() {
+	Scene s;
+	OBDSceneNode *outer = s.engine->createSceneNode(), *n = s.engine->createSceneNode(outer);
+	OBDObject *o = s.engine->createObject(n, 1, "data/glass.obj", true), *still = s.engine->createObject(n, 2, "data/glass.obj", true);
+	OBDObject *unnamed = s.engine->createObject(n, 0, "data/glass.obj", true);
+	still->setPosition(glm::vec3(0, 50, 0));
+	// What is under a vertical line
+	auto at = [&](f32 x, f32 z) {
+		OBDLine line;
+		line.start = glm::vec3(x, 20, z);
+		line.end = glm::vec3(x, -20, z);
+		return n->getCollisionID(line);
+	};
+	const std::vector<u32> nothing, one = {1};
+
+	// The cube goes from -1 to 1. The other one is above the start of the line
+	CHECK(at(0, 0) == one && at(5, 0) == nothing);
+	o->setPosition(glm::vec3(5, 0, 0));
+	CHECK(at(0, 0) == nothing && at(5, 0) == one && at(6.2, 0) == nothing);
+	o->setRotation(glm::vec3(0, 45, 0));
+	CHECK(at(6.2, 0) == one);
+	o->setRotation(glm::vec3(0));
+	o->getMeshes()->begin()->second->translate(glm::vec3(0, 0, 3));
+	CHECK(at(5, 0) == nothing && at(5, 3) == one);
+	o->getMeshes()->begin()->second->translate(glm::vec3(0, 0, -3));
+
+	// Its node, and the one above
+	n->setPosition(glm::vec3(0, 0, 4));
+	CHECK(at(5, 0) == nothing && at(5, 4) == one);
+	outer->setRotation(glm::vec3(0, 90, 0));
+	CHECK(at(5, 4) == nothing && at(4, -5) == one);
+	outer->setScale(glm::vec3(2));
+	CHECK(at(8, -10) == one && at(9.9, -10) == one && at(10.1, -10) == nothing);
+	aabb::AABB box = o->getBoundingBox();
+	CHECK(glm::distance(box.lowerBound, glm::vec3(6, -2, -12)) < 1e-4 && glm::distance(box.upperBound, glm::vec3(10, 2, -8)) < 1e-4);
+
+	delete unnamed;
+	delete still;
+	delete o;
+	delete n;
+	delete outer;
+	s.end();
+}
+
+static bool fails(std::function<void()> action) {
+	try { action(); } catch (OBDError &e) { return std::string(e.what()) != ""; }
+	return false;
+}
+
+// Applications can catch the errors and go on. Nothing is left in the scene, nor in memory
+static void errors() {
+	Scene s;
+	OBDEngine *e = s.engine;
+	OBDSceneNode *n = e->createSceneNode();
+	OBDShaderProgram *program = e->getRegisteredShaderProgram("default");
+	ResourceManager *r = e->getResourceManager();
+	for (std::string path : {"no.obj", "no.mtl", "no.json", "no.png", "no_vertex.glsl", "data/unknown.glsl", "no.xyz", "no"}) {
+		CHECK(fails([&]() { r->getResource(path, true); }));
+		CHECK(!r->getLoadedResource(path));
+	}
+	CHECK(fails([&]() { e->createObject(1, "no.obj", true); }));
+	CHECK(fails([&]() { e->createObject(n, 1, "data/lost.obj", true); }));
+	CHECK(fails([&]() { e->createObject(1, "data/lost.obj", true); }));
+	CHECK(fails([&]() { e->createAnimation({"data/m.obj", "no.obj"}, "data/cube.mtl", true); }));
+	CHECK(fails([&]() { e->createAnimation({"data/m.obj"}, "data/lost.mtl", true); }));
+	CHECK(fails([&]() { e->createAnimation(n, {"data/m.obj"}, "data/lost.mtl", true); }));
+	CHECK(fails([&]() { e->createTerrain("no.png", 0, 1, 1); }));
+	CHECK(fails([&]() { e->createSkybox(n, program, {"data/t.png"}); }));
+	CHECK(fails([&]() { e->createVideo(n, program, "missing"); }));
+	ffmpeg_no_decoder = true;
+	CHECK(fails([&]() { e->createVideo(n, program, "video"); }));
+	int programs = gl_live(LIVE_PROGRAMS), shaders = gl_live(LIVE_SHADERS);
+	for (gl_broken = 1; gl_broken <= 2; gl_broken++) {
+		CHECK(fails([&]() { e->createShaderProgram("broken", VERTEX, FRAGMENT); }));
+		CHECK(fails([&]() { e->createShaderedSceneNode("broken", VERTEX, FRAGMENT); }));
+		CHECK(gl_live(LIVE_PROGRAMS) == programs && gl_live(LIVE_SHADERS) == shaders);
+	}
+	gl_broken = 0;
+	CHECK(s.draw() == 0);
+	CHECK(n->getCollisionID(OBDLine()).empty() && e->getDefaultLayer()->getCollisionID(OBDLine()).empty());
+
+	// Without waiting, draw() throws it, once
+	OBDObject *o = e->createObject(1, "data/lost.obj", false);
+	e->loadObjectTexturesFromMTL(o, (ResourceMTL*) r->getResource("data/lost.mtl", true), false);
+	bool failed = false;
+	for (int i = 0; i < 2000 && !failed; i++) {
+		failed = fails([&]() { s.draw(); });
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	CHECK(failed);
+	for (int i = 0; i < 20; i++) CHECK(s.draw() == 1);
+
+	delete o;
+	delete n;
+	s.end();
+}
+
+// Remembers where the particles were
+struct Spy : OBDParticleAffector {
+	std::vector<TParticle*> last;
+	void affect(i32, i32, const std::vector<TParticle*> &particles) { last = particles; }
+};
+
+static void particleLife() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDParticleSystem *p = s.engine->createParticleSystem(n, glm::vec3(1, 2, 3));
+	auto near = [](glm::vec3 a, glm::vec3 b) { return glm::distance(a, b) < 1e-3; };
+	Spy *spy = new Spy();
+	p->addAffector(spy);
+	p->update(1000);
+	CHECK(p->getParticleAmount() == 0 && s.draw() == 0);
+
+	// 10 per second that live for one second, 2 units per second upwards
+	p->createPointEmitter(glm::vec3(0, 0.002, 0), 10, OBDColor(1, 0.5, 0, 1), 1000, 0, glm::vec2(1, 1));
+	p->update(500);
+	CHECK(p->getParticleAmount() == 5 && s.draw() == 1);
+	// Spread over the time: born every 100 ms
+	for (int i = 0; i < 5; i++) CHECK(near(spy->last[i]->getPosition(), glm::vec3(1, 2 + 0.2 * (4 - i), 3)));
+	p->update(0);
+	p->update(-5);
+	CHECK(p->getParticleAmount() == 5);
+	// However short the frames are
+	for (int i = 0; i < 5000; i++) p->update(0.5);
+	CHECK(p->getParticleAmount() == 10);
+	p->update(1e6);
+	CHECK(p->getParticleAmount() == 10);
+
+	// The ones that already exist do not move with the system
+	glm::vec3 before = spy->last.back()->getPosition();
+	n->setPosition(glm::vec3(100, 0, 0));
+	n->setRotation(glm::vec3(0, 0, 90));
+	p->update(100);
+	CHECK(near(spy->last[8]->getPosition(), before + glm::vec3(0, 0.2, 0)));
+	CHECK(near(spy->last[9]->getPosition(), glm::vec3(98, 1, 3)));
+	p->update(100);
+	CHECK(near(spy->last[8]->getPosition(), glm::vec3(97.8, 1, 3)));
+
+	// Hidden, and without emitting
+	n->setActive(false);
+	CHECK(s.draw() == 0);
+	n->setActive(true);
+	OBDParticleEmiter *e = new OBDParticleEmiter();
+	e->setActive(false);
+	p->setEmiter(e);
+	p->update(500);
+	CHECK(p->getParticleAmount() == 5);
+	p->update(600);
+	CHECK(p->getParticleAmount() == 0 && s.draw() == 0);
+
+	// Values between the minimum and the maximum, inside the cone
+	e->setActive(true);
+	e->setDirection(glm::vec3(0.003, 0, 0));
+	e->setMaxAngle(30);
+	e->setMinLifeTime(5000);
+	e->setMaxLifeTime(9000);
+	e->setMinParticlesPerSecond(1000);
+	e->setMaxParticlesPerSecond(1000);
+	e->setMinStartSize(glm::vec2(1, 2));
+	e->setMaxStartSize(glm::vec2(2, 4));
+	e->setMaxStartColor(new OBDColor(1, 1, 1, 1));
+	e->setMinStartColor(new OBDColor(0, 0, 0, 1));
+	n->setRotation(glm::vec3(0));
+	p->update(1000);
+	CHECK(p->getParticleAmount() == 1000);
+	f32 widest = 0;
+	for (TParticle *q : spy->last) {
+		glm::vec3 d = q->getDirection();
+		f32 angle = glm::degrees(std::acos(std::min(1.0f, d.x / glm::length(d))));
+		widest = std::max(widest, angle);
+		i32 life = q->getEndTime() - q->getStartTime();
+		CHECK(angle < 30.1 && std::abs(glm::length(d) - 0.003) < 1e-6);
+		CHECK(life >= 5000 && life <= 9000 && q->getSize().x >= 1 && q->getSize().x <= 2 && std::abs(q->getSize().y - 2 * q->getSize().x) < 1e-4);
+		CHECK(q->getColor().r >= 0 && q->getColor().r <= 1 && q->getColor().r == q->getColor().b);
+	}
+	CHECK(widest > 28);
+	delete p;
+	delete n;
+	s.end();
+}
+
+static void particleAffectors() {
+	TParticle *p = nullptr;
+	auto apply = [&](OBDParticleAffector *a, i32 now, i32 last) {
+		delete p;
+		// From 1000 to 3000 ms
+		p = new TParticle(OBDColor(1, 0.5, 0, 0.8), OBDColor(1, 0.5, 0, 0.8), 3000, 1000, glm::vec3(2, 0, 0), glm::vec3(0), glm::vec3(0), glm::vec2(1), glm::vec2(1));
+		a->affect(now, last, {p});
+		delete a;
+		return p;
+	};
+	auto near = [](glm::vec3 a, glm::vec3 b) { return glm::distance(a, b) < 1e-3; };
+	CHECK(glm::distance(apply(new OBDGravityAffector(glm::vec3(0, -10, 0)), 2000, 1500)->getDirection(), glm::vec3(0, -0.005, 0)) < 1e-6);
+	// Only since it was born
+	CHECK(glm::distance(apply(new OBDGravityAffector(glm::vec3(0, -10, 0)), 1500, 0)->getDirection(), glm::vec3(0, -0.005, 0)) < 1e-6);
+	CHECK(near(apply(new OBDAttractAffector(glm::vec3(0), 1), 2000, 1500)->getPosition(), glm::vec3(1.5, 0, 0)));
+	CHECK(near(apply(new OBDAttractAffector(glm::vec3(0), 9), 2000, 1500)->getPosition(), glm::vec3(0)));
+	CHECK(near(apply(new OBDAttractAffector(glm::vec3(0), -1), 2000, 1500)->getPosition(), glm::vec3(2.5, 0, 0)));
+	CHECK(near(apply(new OBDRotateAffector(glm::vec3(1, 0, 0), glm::vec3(0, 0, 180)), 2000, 1500)->getPosition(), glm::vec3(1, 1, 0)));
+	CHECK(std::abs(apply(new OBDScaleAffector(glm::vec2(3)), 1500, 1400)->getSize().x - 1.5) < 1e-4);
+	CHECK(glm::distance(apply(new OBDFadeOutAffector(1000), 1900, 1800)->getColor().getRGBA(), glm::vec4(1, 0.5, 0, 0.8)) < 1e-4);
+	CHECK(glm::distance(apply(new OBDFadeOutAffector(1000), 2500, 2400)->getColor().getRGBA(), glm::vec4(1, 0.5, 0, 0.4)) < 1e-4);
+	CHECK(glm::distance(apply(new OBDFadeOutAffector(1000, OBDColor(0, 0.5, 1, 0)), 2500, 2400)->getColor().getRGBA(), glm::vec4(0.5, 0.5, 0.5, 0.4)) < 1e-4);
+	delete p;
+}
+
 static void failedLoads() {
 	ResourceManager m;
 	for (int i = 0; i < 2; i++) {
@@ -1072,6 +1279,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
+		{"selection", selection}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

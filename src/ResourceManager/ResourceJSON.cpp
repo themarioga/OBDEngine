@@ -10,15 +10,9 @@ ResourceJSON::~ResourceJSON() {
 
 void ResourceJSON::load(const char *path) {
     setIdentifier(path);
-    try{
-        std::ifstream i;
-        i.open(path);
-        i >> j;
-        i.close();
-    }catch(std::ifstream::failure e) {
-        std::cerr << "Error: no se pudo abrir el fichero " << path << std::endl;
-        exit(0);
-    }
+    std::ifstream i(path);
+    if (!i.is_open()) throw OBDError(std::string("no se pudo abrir el fichero ") + path);
+    i >> j;
 }
 
 void ResourceJSON::release() {

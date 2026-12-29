@@ -1,12 +1,13 @@
-// Fake FFmpeg: a video of 4x4 pixels that never ends. Every allocation is a real one, so that
+// Fake FFmpeg: a video of 4x4 pixels that never ends, unless its path is "missing". Every allocation is a real one, so that
 // AddressSanitizer notices the leaks.
 #include "OBDTypes.h"
+bool ffmpeg_no_decoder;
 extern "C" {
 int avformat_network_init(void){return 0;}
-int avformat_open_input(AVFormatContext**c,const char*,const AVInputFormat*,AVDictionary**){ *c=(AVFormatContext*)calloc(1,sizeof(AVFormatContext)); (*c)->nb_streams=1; (*c)->streams=(AVStream**)calloc(1,sizeof(void*)); (*c)->streams[0]=(AVStream*)calloc(1,sizeof(AVStream)); (*c)->streams[0]->codecpar=(AVCodecParameters*)calloc(1,sizeof(AVCodecParameters)); return 0; }
+int avformat_open_input(AVFormatContext**c,const char*path,const AVInputFormat*,AVDictionary**){ if(std::string(path)=="missing") return -1; *c=(AVFormatContext*)calloc(1,sizeof(AVFormatContext)); (*c)->nb_streams=1; (*c)->streams=(AVStream**)calloc(1,sizeof(void*)); (*c)->streams[0]=(AVStream*)calloc(1,sizeof(AVStream)); (*c)->streams[0]->codecpar=(AVCodecParameters*)calloc(1,sizeof(AVCodecParameters)); return 0; }
 void avformat_close_input(AVFormatContext**c){ free((*c)->streams[0]->codecpar); free((*c)->streams[0]); free((*c)->streams); free(*c); *c=0; }
 int avformat_find_stream_info(AVFormatContext*,AVDictionary**){return 0;} void av_dump_format(AVFormatContext*,int,const char*,int){}
-static AVCodec cod; const AVCodec*avcodec_find_decoder(AVCodecID){return &cod;}
+static AVCodec cod; const AVCodec*avcodec_find_decoder(AVCodecID){return ffmpeg_no_decoder?0:&cod;}
 AVCodecContext*avcodec_alloc_context3(const AVCodec*){ auto c=(AVCodecContext*)calloc(1,sizeof(AVCodecContext)); c->width=c->height=4; return c; }
 int avcodec_open2(AVCodecContext*c,const AVCodec*,AVDictionary**){ c->priv_data=malloc(64); return 0; }
 int avcodec_close(AVCodecContext*c){ free(c->priv_data); c->priv_data=0; return 0; } void avcodec_free_context(AVCodecContext**c){ avcodec_close(*c); free(*c); *c=0; }

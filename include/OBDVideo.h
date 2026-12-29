@@ -42,6 +42,9 @@ class OBDVideo {
 		 */
 		void setLoop(bool);
 	private:
+		void open(std::string path);
+		void release();
+
 		VideoData *data;
 		TNode *videoNode;
 };
