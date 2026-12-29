@@ -1,0 +1,460 @@
+// Behaviour and ownership tests, over a fake OpenGL and a fake FFmpeg.
+// Usage: unit --list | unit <test>. Must be run from the folder tests/.
+#include "OBDEngine.h"
+#include "OBDParticleSystem.h"
+#include "Graphics/TCubemapTexture.h"
+
+#include "check.h"
+#include "fake/gl.h"
+
+#define VERTEX "data/vertex.glsl"
+#define FRAGMENT "data/fragment.glsl"
+
+// An engine with a camera and a light
+struct Scene {
+	OBDEngine *engine;
+	OBDCamera *camera;
+	OBDLight *light;
+
+	Scene() {
+		engine = new OBDEngine();
+		engine->Init(100, 100);
+		engine->createShaderProgram("default", VERTEX, FRAGMENT);
+		engine->setCurrentShaderProgram("default");
+		camera = engine->createCamera(1000, 45);
+		camera->setCameraPosition(glm::vec3(5, 5, 5));
+		camera->setTargetPosition(glm::vec3(0, 0, 0));
+		light = engine->createLight(OBDColor(1, 1, 1, 1), 1, 1, 1);
+	}
+
+	int draw() {
+		gl_reset();
+		engine->draw();
+		return gl_draws;
+	}
+
+	void end() {
+		delete camera;
+		delete light;
+		delete engine;
+	}
+};
+
+struct Affector : OBDParticleAffector {
+	std::vector<int> data = std::vector<int>(50);
+	void affect(std::vector<TParticle*>) {}
+};
+
+static const OBDEnums::TextureTypes DIFFUSE = OBDEnums::TextureTypes::TEXTURE_DIFFUSE;
+
+// ---- Ownership -------------------------------------------------------------------------------
+
+static void nodes() {
+	Scene s;
+	{
+		TNode root;
+		TNode *middle = new TNode(new TTransform(), &root);
+		std::vector<TNode*> children;
+		for (int i = 0; i < 4; i++) children.push_back(new TNode(new TTransform(), middle));
+		children[0]->setParent(&root);
+		children[0]->setParent(&root);
+		CHECK(children[0]->getParent() == &root);
+		children[1]->setParent(nullptr);
+		middle->removeEntity();
+		CHECK(!middle->getEntity());
+		middle->setEntity(new TTransform());
+		middle->setEntity(new TTransform());
+		delete middle;
+		for (TNode *n : children) {
+			if (n != children[0]) CHECK(!n->getParent());
+			delete n;
+		}
+	}
+	s.end();
+}
+
+static void childFirst() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDObject *a = s.engine->createObject(n, 7, "data/m.obj", true);
+	OBDObject *b = s.engine->createObject(n, 8, "data/m.obj", true);
+	CHECK(s.draw() == 4);
+	delete a;
+	CHECK(s.draw() == 2);
+	CHECK(n->getCollisionID(OBDLine()).size() == 1);
+	delete b;
+	delete n;
+	CHECK(s.draw() == 0);
+	s.end();
+}
+
+static void parentFirst() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDObject *o = s.engine->createObject(n, 7, "data/m.obj", true);
+	CHECK(s.draw() == 2);
+	delete n;
+	CHECK(s.draw() == 0);
+	o->refreshBoundingBox();
+	delete o;
+	CHECK(s.draw() == 0);
+	s.end();
+}
+
+static void engineFirst() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDObject *o = s.engine->createObject(n, 7, "data/m.obj", true);
+	OBDSceneNode *a = s.engine->createShaderedSceneNode("a", VERTEX, FRAGMENT);
+	OBDSceneNode *b = s.engine->createShaderedSceneNode(n, "b", VERTEX, FRAGMENT);
+	OBDImage *i = s.engine->createImage(a, s.engine->getRegisteredShaderProgram("a"), "data/t.png");
+	s.draw();
+	s.end();
+	delete i;
+	delete a;
+	delete b;
+	delete o;
+	delete n;
+}
+
+static void entities() {
+	Scene s;
+	OBDEntity *o = s.engine->createObject(7, "data/m.obj", true);
+	OBDEntity *t = s.engine->createTerrain("data/height.png", 0, 1, 1);
+	delete o;
+	delete t;
+	s.end();
+}
+
+static void animation() {
+	Scene s;
+	OBDAnimation *a = s.engine->createAnimation({"data/m.obj", "data/m.obj", "data/m.obj"}, "data/m.mtl", true);
+	a->updateFrame();
+	CHECK(s.draw() == 1);
+	a->updateFrame();
+	CHECK(s.draw() == 1);
+	delete a;
+	CHECK(s.draw() == 0);
+	s.end();
+}
+
+static void terrain() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDTerrain *t = s.engine->createTerrain(n, "data/height.png", 0, 1, 1);
+	CHECK(s.draw() == 1);
+	delete n;
+	CHECK(s.draw() == 0);
+	delete t;
+	s.end();
+}
+
+static void particles() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDParticleSystem *p = new OBDParticleSystem(n, glm::vec3(1, 2, 3));
+	p->addAffector(new Affector());
+	p->clearAffectors();
+	p->addAffector(new Affector());
+	p->createPointEmitter();
+	p->createPointEmitter();
+	OBDParticleEmiter *e = new OBDParticleEmiter();
+	OBDColor *shared = new OBDColor(1, 1, 1, 1);
+	e->setMaxStartColor(shared);
+	e->setMinStartColor(shared);
+	e->setMaxStartColor(new OBDColor(1, 0, 0, 1));
+	e->setMinStartColor(new OBDColor(1, 0, 0, 1));
+	e->setMinStartColor(e->getMinStartColor());
+	p->setEmiter(e);
+	p->setEmiter(e);
+	s.draw();
+	delete p;
+	delete new OBDParticleSystem(n, glm::vec3(0, 0, 0));
+	delete new OBDParticleEmiter();
+	s.draw();
+	delete n;
+	s.end();
+}
+
+static void video() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDVideo *v = new OBDVideo(n, s.engine->getRegisteredShaderProgram("default"), "video");
+	s.draw();
+	delete v;
+	s.draw();
+	delete n;
+	s.end();
+}
+
+// ---- Materials and textures --------------------------------------------------------------------
+
+static void materials() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
+	OBDMaterial *mine = s.engine->createMaterial("data/n.mtl", "red");
+	CHECK(s.draw() == 2);
+	ResourceMTL other;
+	other.load("data/n.mtl");
+	o->setMaterials(&other);
+	CHECK(o->getMeshAmount() == 2);
+	CHECK(o->getMaterials()->size() == 2);
+	CHECK(s.draw() == 2);
+	CHECK(o->getMesh("a")->getMaterial() == o->getMaterial("red"));
+	CHECK(o->getMaterial("red")->getGLSLMaterial()->diffuseColor == glm::vec4(0, 1, 0, 1));
+	o->setMaterial("a", mine);
+	CHECK(o->getMaterial("red") == mine);
+	CHECK(s.draw() == 2);
+	o->setMaterials(&other);
+	CHECK(s.draw() == 2);
+	CHECK(o->getMesh("a")->getMaterial() != mine);
+	o->setMaterial("a", mine);
+	delete o;
+	delete mine;
+	s.end();
+}
+
+static void textures() {
+	Scene s;
+	OBDTexture *a = s.engine->createTexture(DIFFUSE, "data/t.png");
+	OBDTexture *b = s.engine->createTexture(DIFFUSE, "data/t.png");
+	OBDMaterial *m = s.engine->createMaterial("data/n.mtl", "red");
+	m->setTexture(a);
+	m->setTexture(b);
+	m->setTexture(a);
+	CHECK(m->getTexture(DIFFUSE) == a);
+	m->setTexture(b);
+	delete m;
+
+	OBDTexture *shared = s.engine->createTexture(DIFFUSE, "data/t.png");
+	OBDMaterial *m1 = s.engine->createMaterial("data/n.mtl", "red");
+	OBDMaterial *m2 = s.engine->createMaterial("data/n.mtl", "red");
+	m1->setTexture(shared);
+	m2->setTexture(shared);
+	delete m1;
+	CHECK(m2->getTexture(DIFFUSE)->getTexture());
+	delete m2;
+	s.end();
+}
+
+// Format, row alignment and swizzle for images of 1 to 4 channels
+static void imageChannels() {
+	const char *paths[] = {"data/gray1.png", "data/gray2.png", "data/color3.png", "data/color4.png"};
+	int formats[] = {GL_RED, GL_RG, GL_RGB, GL_RGBA};
+	for (int c = 1; c <= 4; c++) {
+		auto right = [&]() {
+			if (gl_tex_format != formats[c-1] || gl_tex_internal != formats[c-1] || gl_unpack != 1) return false;
+			if (c > 2) return gl_swizzle[0] == 0;
+			return gl_swizzle[0] == GL_RED && gl_swizzle[1] == GL_RED && gl_swizzle[2] == GL_RED
+				&& gl_swizzle[3] == (c == 1 ? GL_ONE : GL_GREEN);
+		};
+		ResourceIMG image;
+		image.load(paths[c-1]);
+		CHECK(image.getChannels() == c);
+		gl_reset();
+		image.setGLTexture();
+		CHECK(gl_tex_uploads == 1 && right() && gl_mipmaps_after_upload);
+		gl_reset();
+		TCubemapTexture cube(std::vector<ResourceIMG*>(6, &image));
+		CHECK(gl_tex_uploads == 6 && right());
+	}
+}
+
+// ---- OpenGL objects and calls --------------------------------------------------------------------
+
+static void openglObjects() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createShaderedSceneNode("s", VERTEX, FRAGMENT);
+	OBDShaderProgram *p = s.engine->getRegisteredShaderProgram("s");
+	delete s.engine->createObject(7, "data/m.obj", true); // Loads the shared resources
+	OBDObject *keep = s.engine->createObject(9, "data/m.obj", true);
+
+	int buffers = gl_live(LIVE_BUFFERS), vaos = gl_live(LIVE_VAOS), textures = gl_live(LIVE_TEXTURES);
+	auto same = [&]() {
+		return gl_live(LIVE_BUFFERS) == buffers && gl_live(LIVE_VAOS) == vaos && gl_live(LIVE_TEXTURES) == textures && !gl_errors;
+	};
+
+	OBDObject *o = s.engine->createObject(8, "data/m.obj", true);
+	CHECK(gl_live(LIVE_VAOS) == vaos); // Shared with the other instance
+	delete o;
+	CHECK(same());
+	CHECK(s.draw() == 2);
+
+	delete s.engine->createAnimation({"data/m.obj", "data/m.obj"}, "data/m.mtl", true);
+	CHECK(same());
+
+	OBDImage *i = s.engine->createImage(n, p, "data/checker.png");
+	textures++; // The image belongs to the resource manager
+	OBDBillboard *b = s.engine->createBillboard(n, p, glm::vec3(0, 0, 0), glm::vec2(1, 1));
+	CHECK(s.draw() == 4);
+	delete i;
+	delete b;
+	CHECK(same());
+
+	OBDSkybox *k = s.engine->createSkybox(n, p, std::vector<std::string>(6, "data/checker.png"));
+	CHECK(gl_live(LIVE_TEXTURES) == textures + 1);
+	ResourceIMG image;
+	image.load("data/t.png");
+	k->setTexture(std::vector<ResourceIMG*>(6, &image));
+	k->setTexture(std::vector<ResourceIMG*>(6, &image));
+	CHECK(gl_live(LIVE_TEXTURES) == textures + 1);
+	s.draw();
+	delete k;
+	CHECK(same());
+
+	OBDTerrain *t = s.engine->createTerrain("data/height.png", 0, 1, 1);
+	s.draw();
+	delete t;
+	CHECK(same());
+
+	delete keep;
+	delete n;
+	s.end();
+}
+
+static void resourcesDieWithEngine() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
+	OBDAnimation *a = s.engine->createAnimation({"data/m.obj"}, "data/m.mtl", true);
+	s.draw();
+	delete o;
+	s.end();
+	delete a;
+}
+
+static void programs() {
+	Scene s;
+	OBDShaderProgram *p = s.engine->createShaderProgram("default", VERTEX, FRAGMENT);
+	CHECK(p != s.engine->getRegisteredShaderProgram("default"));
+	ResourceGLSL v, f;
+	v.load(VERTEX);
+	f.load(FRAGMENT);
+	OBDShaderProgram *mine = new OBDShaderProgram(&v, &f);
+	s.engine->registerShaderProgram("x", mine);
+	s.engine->registerShaderProgram("y", mine);
+	CHECK(gl_live(LIVE_BUFFERS) == 1); // One buffer of lights for every program
+	Scene second;
+	second.end();
+	CHECK(gl_live(LIVE_BUFFERS) == 1);
+	s.engine->setCurrentShaderProgram("default");
+	s.draw();
+	s.end();
+	CHECK(gl_live(LIVE_BUFFERS) == 1 && gl_live(LIVE_PROGRAMS) == 1);
+	delete mine;
+}
+
+static void lights() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
+	std::vector<OBDLight*> all(1, s.light);
+	for (int i = 1; i < 12; i++) all.push_back(s.engine->createLight(OBDColor(1, 1, 1, 1), i + 1, 1, 1));
+
+	auto uploaded = [&](int n) {
+		long size;
+		const glslLight *l = (const glslLight*) gl_uniform_buffer(1, &size);
+		if (gl_light_amount != n || size < (long) (n * sizeof(glslLight))) return false;
+		for (int i = 0; i < n; i++) if (l[i].intensity.x != i + 1) return false;
+		return true;
+	};
+
+	for (int i = 3; i < 12; i++) all[i]->setActive(false);
+	s.draw();
+	s.draw();
+	CHECK(uploaded(3) && gl_uploads == 1); // All at once, and the materials did not change
+	for (int i = 3; i < 12; i++) all[i]->setActive(true);
+	s.draw();
+	CHECK(uploaded(MAX_LIGHTS) && !gl_errors);
+
+	delete o;
+	for (int i = 1; i < 12; i++) delete all[i];
+	s.end();
+}
+
+static void materialUploads() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/cube.obj", true);
+	OBDObject *hidden = s.engine->createObject(8, "data/glass.obj", true);
+	hidden->setActive(false);
+	OBDMaterial *mine = s.engine->createMaterial("data/n.mtl", "red");
+	auto shininess = [&]() {
+		long size;
+		return ((const glslMaterial*) gl_uniform_buffer(2, &size))->shininess;
+	};
+	s.draw();
+	s.draw();
+	CHECK(gl_uploads == 1); // Only the light
+
+	// Edited in place
+	for (auto &m : *o->getMaterials()) m.second->getGLSLMaterial()->shininess = 33;
+	s.draw();
+	CHECK(gl_uploads == 1 + (int) o->getMeshAmount() && shininess() == 33);
+
+	// Replaced
+	mine->getGLSLMaterial()->shininess = 44;
+	for (auto &m : *o->getMeshes()) o->setMaterial(m.first, mine);
+	s.draw();
+	CHECK(shininess() == 44);
+
+	delete o;
+	delete hidden;
+	delete mine;
+	s.end();
+}
+
+// ---- Resources -----------------------------------------------------------------------------------
+
+static void asyncLoads() {
+	std::vector<std::string> paths = {"data/m.obj", "data/m.mtl", "data/n.mtl", "data/t.png", "data/height.png", VERTEX, FRAGMENT};
+	for (int round = 0; round < 60; round++) {
+		ResourceManager m;
+		for (auto &p : paths) {
+			m.loadResource(p, false);
+			m.loadResource(p, false);
+		}
+		for (int i = 0; i < round % 14; i++) m.Update();
+		if (round % 3) {
+			Resource *r = m.getResource("data/m.obj", true);
+			CHECK(r && r == m.getResource("data/m.obj", true));
+		}
+	}
+}
+
+static void failedLoads() {
+	ResourceManager m;
+	for (int i = 0; i < 2; i++) {
+		bool thrown = false;
+		try { m.getResource("data/bad.json", true); } catch (std::exception&) { thrown = true; }
+		CHECK(thrown);
+	}
+	m.loadResource("data/bad.json", false);
+	bool thrown = false;
+	for (int i = 0; i < 1000 && !thrown; i++) {
+		try { m.Update(); } catch (std::exception&) { thrown = true; }
+		std::this_thread::sleep_for(std::chrono::milliseconds(2));
+	}
+	CHECK(thrown);
+}
+
+// ---------------------------------------------------------------------------------------------------
+
+int main(int argc, char **argv) {
+	std::map<std::string, void (*)()> tests = {
+		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
+		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
+		{"materials", materials}, {"textures", textures}, {"imageChannels", imageChannels},
+		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
+		{"lights", lights}, {"materialUploads", materialUploads}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+	};
+	if (argc != 2) return 2;
+	if (std::string(argv[1]) == "--list") {
+		for (auto &t : tests) printf("%s\n", t.first.c_str());
+		return 0;
+	}
+	if (!tests.count(argv[1])) return 2;
+
+	START();
+	tests[argv[1]]();
+	for (int kind = 0; kind < LIVE_KINDS; kind++) CHECK(gl_live(kind) == 0);
+	CHECK(gl_errors == 0);
+	PASS();
+}

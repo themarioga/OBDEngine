@@ -1,0 +1,25 @@
+// What the fake OpenGL in gl.c remembers
+#pragma once
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { LIVE_BUFFERS, LIVE_VAOS, LIVE_TEXTURES, LIVE_PROGRAMS, LIVE_SHADERS, LIVE_KINDS };
+
+extern int gl_draws;            // Draw calls
+extern int gl_calls;            // Calls made while drawing: state changes, uploads and draws
+extern int gl_uploads;          // glBufferSubData
+extern int gl_errors;           // Deleted objects that did not exist, uploads out of bounds
+extern int gl_light_amount;     // Last value of the uniform lightAmount
+
+extern int gl_tex_uploads, gl_tex_format, gl_tex_internal, gl_unpack, gl_swizzle[4];
+extern int gl_mipmaps_after_upload;
+
+int gl_live(int kind);
+const void *gl_uniform_buffer(int binding, long *size);
+void gl_reset(void);
+
+#ifdef __cplusplus
+}
+#endif

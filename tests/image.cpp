@@ -1,0 +1,220 @@
+// Draws reference scenes with the real shaders and compares them with reference/*.tga.
+// Usage: image --list | image <scene> [--update]. Must be run from the folder tests/.
+#include "OBDEngine.h"
+#include <stb_image/stb_image.h>
+
+#include "check.h"
+#include "gl_context.h"
+
+#define W 200
+#define H 150
+// Other versions of Mesa may round differently: some pixels of the edges can change
+#define TOLERANCE 2
+#define MAX_DIFFERENT_PIXELS (W * H / 500)
+
+#define SHADERS "../shaders/"
+
+typedef std::vector<unsigned char> Pixels;
+
+static OBDEngine *engine;
+static OBDCamera *camera;
+
+static OBDObject *object(OBDSceneNode *parent, std::string path, glm::vec3 position, glm::vec3 rotation = glm::vec3(0), glm::vec3 scale = glm::vec3(1)) {
+	static u32 id = 0;
+	OBDObject *o = engine->createObject(parent, ++id, path, true);
+	o->setPosition(position);
+	o->setRotation(rotation);
+	o->setScale(scale);
+	return o;
+}
+
+static OBDObject *object(std::string path, glm::vec3 position, glm::vec3 rotation = glm::vec3(0), glm::vec3 scale = glm::vec3(1)) {
+	return object(engine->getDefaultLayer(), path, position, rotation, scale);
+}
+
+static OBDLight *light(OBDColor color, f32 intensity, glm::vec3 position) {
+	OBDLight *l = engine->createLight(color, intensity, 0.3, 0.001);
+	l->setPosition(position);
+	return l;
+}
+
+static void look(glm::vec3 from, glm::vec3 to) {
+	camera->setCameraPosition(from);
+	camera->setTargetPosition(to);
+}
+
+// ---- Scenes ----------------------------------------------------------------------------------------
+
+static void transforms() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	object("data/cube.obj", glm::vec3(-3, 0, 0), glm::vec3(30, 40, 0));
+	object("data/cube.obj", glm::vec3(0, 0, 0), glm::vec3(0, 60, 20), glm::vec3(1.5, 0.5, 1));
+	object("data/cube.obj", glm::vec3(3, 1, -2), glm::vec3(0, 200, 0), glm::vec3(0.7));
+	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
+}
+
+static void hierarchy() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	OBDSceneNode *a = engine->createSceneNode();
+	a->rotate(glm::vec3(0, 1, 0), 30);
+	a->translate(glm::vec3(1, 0, 0));
+	OBDSceneNode *b = engine->createSceneNode(a);
+	b->translate(glm::vec3(0, 1, 0));
+	b->scale(glm::vec3(0.6));
+	object(a, "data/cube.obj", glm::vec3(-2, 0, 0));
+	object(b, "data/cube.obj", glm::vec3(2, 0, 0), glm::vec3(45, 0, 0));
+	OBDObject *o = object(b, "data/cube.obj", glm::vec3(0, 2, 0));
+	o->getMeshes()->begin()->second->translate(glm::vec3(1, 0, 0));
+	look(glm::vec3(2, 4, 9), glm::vec3(0, 0, 0));
+}
+
+static void terrain() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	OBDTerrain *t = engine->createTerrain("data/height.png", 0, 3, 1);
+	t->setTexture(engine->createTexture(OBDEnums::TextureTypes::TEXTURE_DIFFUSE, "data/checker.png"));
+	object("data/cube.obj", glm::vec3(16, 5, 16));
+	look(glm::vec3(16, 14, 42), glm::vec3(16, 0, 14));
+}
+
+// Glass before and after the opaque objects behind it
+static void transparency() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	object("data/cube.obj", glm::vec3(-2, 0, -4));
+	object("data/glass.obj", glm::vec3(-2, 0, 0), glm::vec3(0, 30, 0));
+	object("data/glass.obj", glm::vec3(2, 0, 0), glm::vec3(0, 30, 0));
+	object("data/cube.obj", glm::vec3(2, 0, -4));
+	look(glm::vec3(0, 2, 9), glm::vec3(0, 0, 0));
+}
+
+static void lights() {
+	light(OBDColor(1, 0.2, 0.2, 1), 1, glm::vec3(5, 0, 0));
+	light(OBDColor(0.2, 1, 0.2, 1), 1, glm::vec3(-5, 0, 0));
+	light(OBDColor(0.2, 0.2, 1, 1), 1, glm::vec3(0, 5, 0));
+	object("data/cube.obj", glm::vec3(0, 0, 0), glm::vec3(20, 30, 0), glm::vec3(2));
+	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
+}
+
+// Every kind of entity, with meshes before, inside and after a node with its own shader
+static void mixed() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	object("data/cube.obj", glm::vec3(-3, 0, 0), glm::vec3(0, 30, 0));
+
+	OBDSceneNode *middle = engine->createSceneNode();
+	OBDSceneNode *own = engine->createShaderedSceneNode(middle, "own", SHADERS "vertexShader.glsl", SHADERS "fragmentShader.glsl");
+	object(own, "data/cube.obj", glm::vec3(0, 0, -2), glm::vec3(0, 45, 0));
+	object("data/glass.obj", glm::vec3(2, 0, 2), glm::vec3(0, 10, 0));
+	object("data/cube.obj", glm::vec3(3, 0, -1), glm::vec3(0, 60, 0));
+
+	OBDSceneNode *sky = engine->createShaderedSceneNode("sky", SHADERS "vertexShaderSkybox.glsl", SHADERS "fragmentShaderSkybox.glsl");
+	engine->createSkybox(sky, engine->getRegisteredShaderProgram("sky"), std::vector<std::string>(6, "data/sky.png"));
+	OBDSceneNode *bars = engine->createShaderedSceneNode("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
+	OBDBillboard *bar = engine->createBillboard(bars, engine->getRegisteredShaderProgram("bars"), glm::vec3(-3, 2, 0), glm::vec2(2, 0.3));
+	bar->setColor(OBDColor(0.2, 0.2, 0.2, 1));
+	OBDSceneNode *hud = engine->createShaderedSceneNode("hud", SHADERS "vertexShaderImageVideo.glsl", SHADERS "fragmentShaderImageVideo.glsl");
+	engine->createImage(hud, engine->getRegisteredShaderProgram("hud"), "data/checker.png")->setPosition(glm::vec3(4, 3, -0.5));
+	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
+}
+
+static void orthographic() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	object("data/cube.obj", glm::vec3(-2, 0, 0), glm::vec3(0, 30, 0));
+	object("data/cube.obj", glm::vec3(3.5, 0, -5), glm::vec3(0, 30, 0));
+	camera->setParallelProjection();
+	TCamera *c = camera->getCameraEntity();
+	c->setLeft(-4);
+	c->setRight(4);
+	c->setBottom(-3);
+	c->setTop(3);
+	look(glm::vec3(3, 4, 9), glm::vec3(0, 0, 0));
+}
+
+// Many copies around the camera, most of them out of sight, and every material of a group
+static void crowd() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) {
+		if (x == 0 && z == 0) continue;
+		object((x + z) % 2 ? "data/cube.obj" : "data/multi.obj", glm::vec3(4 * x, 0, 4 * z), glm::vec3(20 * z, 15 * x, 0));
+	}
+	look(glm::vec3(0, 3, 0), glm::vec3(5, 0, -8));
+}
+
+// ------------------------------------------------------------------------------------------------------
+
+static Pixels draw() {
+	Pixels p(W * H * 3);
+	engine->draw();
+	engine->draw(); // The state left by a frame must not change the next one
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
+	glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, p.data());
+	CHECK(glGetError() == GL_NO_ERROR);
+	return p;
+}
+
+// Run-length encoded TGA. Its rows go from bottom to top, like the ones of OpenGL
+static void save(std::string path, const Pixels &p) {
+	unsigned char header[18] = {0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, W & 255, W >> 8, H & 255, H >> 8, 24, 0};
+	std::ofstream f(path, std::ios::binary);
+	f.write((char*) header, sizeof(header));
+	for (int y = 0; y < H; y++) {
+		for (int x = 0, n; x < W; x += n) {
+			const unsigned char *c = &p[(y * W + x) * 3];
+			for (n = 1; n < 128 && x + n < W && std::equal(c, c + 3, c + n * 3); n++);
+			const unsigned char packet[] = {(unsigned char) (127 + n), c[2], c[1], c[0]};
+			f.write((const char*) packet, sizeof(packet));
+		}
+	}
+}
+
+// Number of pixels that differ in more than the tolerance
+static int compare(const Pixels &a, const Pixels &b, int tolerance) {
+	int different = 0;
+	for (int i = 0; i < W * H; i++) {
+		bool d = false;
+		for (int c = 0; c < 3; c++) d |= std::abs(a[i*3+c] - b[i*3+c]) > tolerance;
+		different += d;
+	}
+	return different;
+}
+
+int main(int argc, char **argv) {
+	std::map<std::string, void (*)()> scenes = {
+		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
+		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd},
+	};
+	if (argc < 2) return 2;
+	std::string name = argv[1];
+	if (name == "--list") {
+		for (auto &s : scenes) printf("%s\n", s.first.c_str());
+		return 0;
+	}
+	if (!scenes.count(name)) return 2;
+
+	START();
+	createContext(false);
+	createFramebuffer(W, H);
+	engine = new OBDEngine();
+	engine->Init(W, H);
+	engine->createShaderProgram("default", SHADERS "vertexShader.glsl", SHADERS "fragmentShader.glsl");
+	engine->setCurrentShaderProgram("default");
+	camera = engine->createCamera(1000, 45);
+	scenes[name]();
+	// Known errors, without consequences: Init enables GL_TEXTURE_2D, which the core profile rejects,
+	// and TCache::generateAllIDs binds uniform blocks that some shaders do not have
+	while (glGetError() != GL_NO_ERROR);
+	Pixels p = draw();
+
+	std::string path = "reference/" + name + ".tga";
+	if (argc > 2 && std::string(argv[2]) == "--update") {
+		save(path, p);
+	} else {
+		int w, h, channels;
+		stbi_set_flip_vertically_on_load(1);
+		unsigned char *data = stbi_load(path.c_str(), &w, &h, &channels, 3);
+		CHECK(data && w == W && h == H);
+		int different = compare(p, Pixels(data, data + W * H * 3), TOLERANCE);
+		if (different) printf("%d different pixels\n", different);
+		if (different > MAX_DIFFERENT_PIXELS) save("build/" + name + ".tga", p);
+		CHECK(different <= MAX_DIFFERENT_PIXELS);
+	}
+	PASS();
+}

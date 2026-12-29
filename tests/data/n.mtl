@@ -1,0 +1,5 @@
+newmtl red
+Kd 0 1 0
+
+newmtl blue
+Kd 1 1 0

@@ -1,0 +1,58 @@
+// Usage: bench obj <n> | bench frame <objects> [--gpu]
+// The frame ends with glFinish, so it includes the driver and the renderer.
+#include "OBDEngine.h"
+#include "ResourceManager/ResourceOBJ.h"
+
+#include <chrono>
+
+#include "gl_context.h"
+#include "grid.h"
+
+static double now() {
+	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+int main(int argc, char **argv) {
+	if (argc < 3) return 2;
+	int n = atoi(argv[2]);
+
+	if (std::string(argv[1]) == "obj") {
+		std::string path = "build/grid" + std::to_string(n) + ".obj";
+		writeGrid(path, n);
+		double start = now();
+		ResourceOBJ r;
+		r.load(path.c_str());
+		printf("OBJ, %d vertices: %.0f ms\n", n * n, now() - start);
+		remove(path.c_str());
+		return 0;
+	}
+
+	createContext(argc > 3);
+	createFramebuffer(1280, 720);
+	OBDEngine e;
+	e.Init(1280, 720);
+	e.createShaderProgram("default", "../shaders/vertexShader.glsl", "../shaders/fragmentShader.glsl");
+	e.setCurrentShaderProgram("default");
+	OBDCamera *c = e.createCamera(1000, 45);
+	c->setCameraPosition(glm::vec3(0, 20, 0));
+	c->setTargetPosition(glm::vec3(50, 0, 50));
+	e.createLight(OBDColor(1, 1, 1, 1), 1, 0.3, 0.001);
+	int side = std::ceil(std::sqrt((double) n));
+	for (int i = 0; i < n; i++) {
+		e.createObject(0, "data/cube.obj", true)->setPosition(glm::vec3(4 * (i % side - side / 2), 0, 4 * (i / side - side / 2)));
+	}
+
+	for (int i = 0; i < 5; i++) e.draw();
+	glFinish();
+	// CPU: until draw returns. Total: until everything is drawn
+	double cpu = 0, start = now();
+	int frames = 0;
+	while (now() - start < 2000) {
+		double t = now();
+		e.draw();
+		cpu += now() - t;
+		glFinish();
+		frames++;
+	}
+	printf("%d meshes: %.2f ms per frame, %.2f of them in draw()\n", 2 * n, (now() - start) / frames, cpu / frames);
+}
