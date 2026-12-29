@@ -2,7 +2,6 @@
 
 OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, ResourceMTL *m) : OBDEntity(p) {
 	objects = o;
-	objectMaterial = m;
 
 	frames = new std::vector<OBDMesh*>();
 	frames->reserve(o->size());
@@ -18,6 +17,7 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 	material = new OBDMaterial(m, it->first);
 
 	for (int i = 0; i < o->size(); i++) {
+		resourceUses.push_back(o->at(i)->use());
 		o->at(i)->setupMesh(o->at(i)->getResource()->begin()->second);
 		glslMesh *tmp = new glslMesh();
 		tmp -> VAO = o->at(i)->getResource()->begin()->second->VAO;

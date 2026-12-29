@@ -1,6 +1,7 @@
 #include "TImage.h"
 
 TImage::TImage(GLuint pID, ResourceIMG *d){	
+	resourceUse = d->use();
 	programID = pID;
 	data = d;
 	m = glm::mat4(1.0f);

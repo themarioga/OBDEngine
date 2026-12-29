@@ -406,6 +406,8 @@ class OBDEngine {
             std::string path;
             // The one it had: if it changes, the pending one is discarded
             OBDTexture *previous;
+            // The image is not freed between its load and setLoadedTextures
+            std::shared_ptr<void> reserve;
         };
         std::vector<PendingTexture> pendingTextures;
 

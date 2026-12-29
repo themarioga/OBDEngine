@@ -1,5 +1,5 @@
 // Load files with the resource manager: a scene described in JSON, and a big model without stopping
-// the application. Each file is only read once, and is freed with the engine.
+// the application. Each file is only read once, and is freed with the engine or when it is asked for.
 #include "example.h"
 
 #include "ResourceManager/ResourceJSON.h"
@@ -23,7 +23,7 @@ static void writeBigModel(int n) {
 }
 
 int main() {
-	Example example("Resources");
+	Example example("Resources", "SPACE: free the big model, or load it again");
 	OBDEngine *engine = example.engine;
 	OBDLight *light = example.createLight();
 	example.look(glm::vec3(0, 6, 13), glm::vec3(0, -0.5, 0));
@@ -59,16 +59,31 @@ int main() {
 	resources->loadResource(BIG_MODEL, false);
 
 	OBDObject *big = nullptr;
+	bool loading = true;
 	while (example.running()) {
 		// The scene keeps moving in the meantime
 		for (OBDObject *o : objects) o->rotate(glm::vec3(0, 1, 0), 60 * example.delta);
 
 		// nullptr until it is ready. getResource would ask for it again each time
-		if (big == nullptr && resources->getLoadedResource(BIG_MODEL) != nullptr) {
+		if (loading && resources->getLoadedResource(BIG_MODEL) != nullptr) {
+			loading = false;
 			std::cout << "Loaded after " << example.time << " s" << std::endl;
 			// Already in memory. The objects have to be created in the main thread
 			big = engine->createObject(100, BIG_MODEL, true);
 			big->setPosition(glm::vec3(0, -2, 0));
+		}
+
+		if (example.pressed(GLFW_KEY_SPACE) && !loading) {
+			if (big != nullptr) {
+				// Deleting the object does not free its files: other objects may need them later.
+				// releaseUnusedResources() frees at once all the ones that nothing uses
+				delete big;
+				big = nullptr;
+				resources->releaseResource(BIG_MODEL);
+			} else {
+				resources->loadResource(BIG_MODEL, false);
+				loading = true;
+			}
 		}
 		example.draw();
 	}

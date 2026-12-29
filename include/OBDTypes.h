@@ -41,7 +41,10 @@ extern "C" {
 	#include <sys/time.h>
 }
 
-#define MAX_LIGHTS 10
+// The first ones have the same place in the buffer as when they were the maximum, so the old copies of
+// fragmentShader.glsl still work with them
+#define FIRST_LIGHTS 10
+#define MAX_LIGHTS 64
 #define BUFFER_OFFSET(i) ((char *)NULL + (i))
 
 typedef int32_t i32;

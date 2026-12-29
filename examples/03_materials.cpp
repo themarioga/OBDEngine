@@ -48,7 +48,7 @@ int main() {
 	specular->setTexture(engine->createTexture(OBDEnums::TEXTURE_SPECULAR, "data/specular.png"));
 	specular->setSpecularColor(OBDColor(1, 1, 1));
 	specular->setSpecularShininess(3);
-	// White is transparent. The engine draws these meshes after the opaque ones
+	// White is transparent. The engine draws these meshes after the opaque ones, from back to front
 	objects[7]->getMaterial("crate")->setTexture(engine->createTexture(OBDEnums::TEXTURE_ALPHA, "data/holes.png"));
 
 	bool red = true;

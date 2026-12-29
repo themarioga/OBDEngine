@@ -107,6 +107,9 @@ class OBDObject : public OBDEntity {
     private:
 		friend class OBDEngine;
 
+		// The meshes have the buffers of the model
+		std::shared_ptr<void> resourceUse;
+
 		// How the engine loaded the textures. Empty if it did not
 		std::function<void(ResourceMTL*)> textureLoader;
 

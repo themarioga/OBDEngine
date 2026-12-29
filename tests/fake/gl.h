@@ -21,6 +21,7 @@ struct gl_draw { unsigned program, vao; int lights; // Of its program
 	 float diffuse[4], camera[3], model[16]; };
 extern struct gl_draw gl_log[4096];
 extern int gl_material_binds;
+extern int gl_block_size;       // Of the uniform blocks of the new programs
 extern int gl_instancing;       // Whether the new programs have the attribute instanceModel
 extern int gl_info_log;         // Length of the messages of the compiler, which are only warnings
 extern int gl_viewport[4];

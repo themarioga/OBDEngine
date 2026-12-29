@@ -163,6 +163,32 @@ static void spots() {
 	look(glm::vec3(0, 8, 11), glm::vec3(0, 0, 0));
 }
 
+// Transparent objects one in front of the other. The first ones that are created are the nearest
+static void glasses() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
+	OBDColor colors[] = {OBDColor(1, 0.2, 0.2, 1), OBDColor(0.2, 1, 0.2, 1), OBDColor(0.3, 0.3, 1, 1)};
+	for (int i = 0; i < 3; i++) {
+		object("data/glass.obj", glm::vec3(1.2 * i - 2.5, 0.5 * i, 3 - 3 * i))->getMaterial("glass")->setDiffuseColor(colors[i]);
+	}
+	// Copies, that are drawn at once
+	for (int i = 0; i < 5; i++) object("data/glass.obj", glm::vec3(2 + 0.4 * i, 0.4 * i, 3 - 2.5 * i));
+	object("data/cube.obj", glm::vec3(0, 0, -9), glm::vec3(0), glm::vec3(6, 1, 1));
+	look(glm::vec3(0, 2, 10), glm::vec3(0, 0, 0));
+}
+
+// More lights than the first shader accepted: a grid of points and two rows of spots
+static void manyLights() {
+	object("data/cube.obj", glm::vec3(0, -1, 0), glm::vec3(0), glm::vec3(8, 0.5, 6));
+	for (int i = 0; i < 40; i++) {
+		OBDLight *l = engine->createLight(OBDColor(i % 3 == 0, i % 3 == 1, i % 3 == 2, 1), 1, 0, i < 24 ? 8 : 0);
+		l->setPosition(glm::vec3(1.8 * (i % 8) - 6.3, i < 24 ? 0 : 3, 2 * (i / 8) - 4));
+		if (i < 24) continue;
+		l->setType(OBDEnums::LIGHT_SPOT);
+		l->setAngle(14);
+	}
+	look(glm::vec3(0, 9, 9), glm::vec3(0, 0, 0));
+}
+
 // Many copies around the camera, most of them out of sight, and every material of a group
 static void crowd() {
 	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 20, 0));
@@ -249,6 +275,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
 		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles}, {"spots", spots},
+		{"glasses", glasses}, {"manyLights", manyLights},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
@@ -296,7 +323,7 @@ int main(int argc, char **argv) {
 		if (different) printf("%d different pixels\n", different);
 		if (different > MAX_DIFFERENT_PIXELS) save("build/" + test + ".tga", p);
 		CHECK(different <= MAX_DIFFERENT_PIXELS);
-		checkOptimizations(name == "transparency" || name == "mixed");
+		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses");
 	}
 	PASS();
 }

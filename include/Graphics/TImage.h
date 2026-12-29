@@ -48,6 +48,7 @@ class TImage : public TEntity {
 		void refreshMatrix();
 
 		ResourceIMG *data;
+		std::shared_ptr<void> resourceUse;
 
 		GLuint programID;
 

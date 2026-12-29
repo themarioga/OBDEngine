@@ -276,7 +276,7 @@ void OBDEngine::loadTexture(OBDMaterial *material, OBDEnums::TextureTypes type, 
 	if (image != nullptr) {
 		material->setTexture(new OBDTexture(type, image));
 	} else {
-		PendingTexture p = {material->getLife(), material, type, path, material->getTexture(type)};
+		PendingTexture p = {material->getLife(), material, type, path, material->getTexture(type), OBDManager->reserve(path)};
 		pendingTextures.push_back(p);
 	}
 }

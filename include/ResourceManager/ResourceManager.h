@@ -7,6 +7,7 @@
 
 #include <condition_variable>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <set>
 
@@ -49,7 +50,33 @@ class ResourceManager {
          * @return Resource* nullptr if it is not loaded
          */
         Resource *getLoadedResource(std::string);
+
+        /**
+         * @brief Free a resource, with its memory in the GPU. The pointers to it stop being valid. If it is needed
+         * later, it is read again. Call it from the thread that draws
+         * 
+         * @return false if it is not loaded, or if something still uses it: the objects, animations, textures (of any
+         * material that has not been deleted) and images that were created with it
+         */
+        bool releaseResource(std::string);
+
+        /**
+         * @brief Free every resource that nothing uses, for example after deleting the objects of a level. The ones
+         * that were loaded in advance are also freed, unless Resource::use is kept
+         * 
+         * @return how many
+         */
+        i32 releaseUnusedResources();
+
+        /**
+         * @brief While what this returns is kept, the resource of this path is not freed, even if it is not loaded yet
+         * 
+         */
+        std::shared_ptr<void> reserve(std::string);
     private:
+        // With the mutex locked
+        bool isUsed(const std::string &path, Resource *);
+
         /**
          * @brief load the resource indicated with the path only if 
          * its format is supported. If another thread is already loading it, wait for it.
@@ -80,6 +107,7 @@ class ResourceManager {
 		std::condition_variable loaded;
 		// Paths being loaded right now
 		std::set<std::string> loading;
+		std::map<std::string, std::weak_ptr<void>> reserved;
 
         // Resource types
         std::map<std::string, Resource *> resources;

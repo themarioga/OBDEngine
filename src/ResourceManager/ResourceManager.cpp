@@ -139,4 +139,50 @@ Resource *ResourceManager::getLoadedResource(std::string path) {
 	return it != resources.end() ? it -> second : nullptr;
 }
 
-//ToDo: release resource
+std::shared_ptr<void> ResourceManager::reserve(std::string path) {
+	std::lock_guard<std::mutex> lock(mutex);
+	std::weak_ptr<void> &r = reserved[path];
+	std::shared_ptr<void> user = r.lock();
+	if (!user) r = user = std::make_shared<bool>();
+	return user;
+}
+
+bool ResourceManager::isUsed(const std::string &path, Resource *r) {
+	std::map<std::string, std::weak_ptr<void>>::iterator it = reserved.find(path);
+	return r->isUsed() || (it != reserved.end() && !it->second.expired());
+}
+
+bool ResourceManager::releaseResource(std::string path) {
+	std::unique_ptr<Resource> released;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		std::map<std::string, Resource*>::iterator it = resources.find(path);
+		if (it == resources.end() || isUsed(path, it->second)) return false;
+		released.reset(it->second);
+		resources.erase(it);
+	}
+
+	// It may have been asked for several times: the ones that are left would load it again
+	std::queue<std::string> others;
+	for (; !paths.empty(); paths.pop()) {
+		if (paths.front() != path) others.push(paths.front());
+	}
+	paths.swap(others);
+	return true;
+}
+
+i32 ResourceManager::releaseUnusedResources() {
+	std::vector<std::string> unused;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		for (std::map<std::string, std::weak_ptr<void>>::iterator it = reserved.begin(); it != reserved.end();) {
+			if (it->second.expired()) it = reserved.erase(it);
+			else ++it;
+		}
+		for (std::map<std::string, Resource*>::iterator it = resources.begin(); it != resources.end(); ++it) {
+			if (!isUsed(it->first, it->second)) unused.push_back(it->first);
+		}
+	}
+	for (std::vector<std::string>::iterator it = unused.begin(); it != unused.end(); ++it) releaseResource(*it);
+	return unused.size();
+}

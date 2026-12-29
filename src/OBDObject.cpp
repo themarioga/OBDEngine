@@ -1,6 +1,7 @@
 #include "OBDObject.h"
 
 OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl) : OBDEntity(p) {
+	resourceUse = obj->use();
 	meshes = new std::map<std::string, OBDMesh*>();
 	materials = new std::map<std::string, OBDMaterial*>();
 

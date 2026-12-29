@@ -122,6 +122,8 @@ int glGetUniformLocation(unsigned program, const char *name) {
 	return 5;
 }
 int glGetAttribLocation(unsigned program, const char *name) { return gl_instancing ? INSTANCE_LOCATION : -1; }
+int gl_block_size = 64 * 64;
+void glGetActiveUniformBlockiv(unsigned program, unsigned block, unsigned what, int *v) { *v = gl_block_size; }
 unsigned glGetUniformBlockIndex(unsigned program, const char *name) { return 0; }
 // The engine only uses it for the position of the camera
 void glUniform3fv(int location, int n, const float *v) { gl_calls++; memcpy(camera, v, sizeof(camera)); }

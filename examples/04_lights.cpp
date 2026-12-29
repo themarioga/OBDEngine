@@ -1,4 +1,4 @@
-// Point, directional and spot lights. The default shader accepts up to 10 (MAX_LIGHTS) and adds them all.
+// Point, directional and spot lights. The default shader accepts up to 64 (MAX_LIGHTS) and adds them all.
 #include "example.h"
 
 int main() {

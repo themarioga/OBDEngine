@@ -1,6 +1,12 @@
 #include "TCache.h"
 #include "TMesh.h"
 
+// LightBuffer: the first lights, their spots, the rest of the lights and their spots
+#define SPOTS_OFFSET (sizeof(glslLight) * FIRST_LIGHTS)
+#define MORE_LIGHTS_OFFSET (SPOTS_OFFSET + sizeof(glm::vec4) * FIRST_LIGHTS)
+#define MORE_SPOTS_OFFSET (MORE_LIGHTS_OFFSET + sizeof(glslLight) * (MAX_LIGHTS - FIRST_LIGHTS))
+#define LIGHTS_SIZE (MORE_SPOTS_OFFSET + sizeof(glm::vec4) * (MAX_LIGHTS - FIRST_LIGHTS))
+
 TCache::TCache() {
     for (i32 i = 0; i < (i32)OBDEnums::OpenGLIDs::PARAMS; i++) {
         parameterIDs.push_back(0);
@@ -15,6 +21,7 @@ TCache::TCache() {
 	minInstances = 4;
 	meshSorting = true;
 	drawingFrame = false;
+	ignoredLights = warnedLights = ignoredCapacity = 0;
 }
 
 TCache::~TCache() {
@@ -52,11 +59,20 @@ std::vector<GLuint> TCache::generateAllIDs(GLuint programID) {
 	paramIDs[OBDEnums::OpenGLIDs::INSTANCE_MODEL] = glGetAttribLocation(programID, "instanceModel");
 	paramIDs[OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID] = programID;
 
+	// Old copies of the shader, or others, may have room for less lights
+	i32 capacity = MAX_LIGHTS;
+	if (paramIDs[OBDEnums::OpenGLIDs::BUFFER_LIGHT] != GL_INVALID_INDEX) {
+		GLint size = 0;
+		glGetActiveUniformBlockiv(programID, paramIDs[OBDEnums::OpenGLIDs::BUFFER_LIGHT], GL_UNIFORM_BLOCK_DATA_SIZE, &size);
+		if (size < (GLint) LIGHTS_SIZE) capacity = std::min(size / (i32) sizeof(glslLight), FIRST_LIGHTS);
+	}
+	lightCapacities[programID] = capacity;
+
 	// Lights, in a single buffer for every program
 	if (lightsUsers == 0) {
 		glGenBuffers(1, &lightsID);
 		glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
-		glBufferData(GL_UNIFORM_BUFFER, (sizeof(glslLight) + sizeof(glm::vec4)) * MAX_LIGHTS, 0, GL_DYNAMIC_DRAW);
+		glBufferData(GL_UNIFORM_BUFFER, LIGHTS_SIZE, 0, GL_DYNAMIC_DRAW);
 		glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	}
 	lightsUsers++;
@@ -68,6 +84,7 @@ std::vector<GLuint> TCache::generateAllIDs(GLuint programID) {
 
 void TCache::releaseProgram(GLuint programID) {
 	programs.erase(programID);
+	lightCapacities.erase(programID);
 	lightsUsers--;
 	if (lightsUsers == 0) {
 		glDeleteBuffers(1, &lightsID);
@@ -135,7 +152,18 @@ void TCache::addLight(const glslLight &l, const glm::vec4 &spot) {
 
 void TCache::sendLightAmount() {
 	GLint id = (GLint) getID(OBDEnums::OpenGLIDs::LIGHT_AMOUNT);
-	if (id != -1) glUniform1i(id, std::min((i32) lights->size(), (i32) MAX_LIGHTS));
+	if (id == -1) return;
+	const i32 amount = lights->size(), capacity = lightCapacity();
+	glUniform1i(id, std::min(amount, capacity));
+	if (amount - capacity > ignoredLights) {
+		ignoredLights = amount - capacity;
+		ignoredCapacity = capacity;
+	}
+}
+
+i32 TCache::lightCapacity() {
+	std::map<GLuint, i32>::iterator it = lightCapacities.find(getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID));
+	return it != lightCapacities.end() ? it->second : FIRST_LIGHTS;
 }
 
 void TCache::uploadLights() {
@@ -148,10 +176,13 @@ void TCache::uploadLights() {
 	if (lightNumber == 0) return;
 
 	glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
-	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslLight) * lightNumber, lights->data());
+	const i32 first = std::min(lightNumber, (i32) FIRST_LIGHTS), more = lightNumber - first;
+	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslLight) * first, lights->data());
+	if (more > 0) glBufferSubData(GL_UNIFORM_BUFFER, MORE_LIGHTS_OFFSET, sizeof(glslLight) * more, lights->data() + first);
 	for (i32 i = 0; i < lightNumber; i++) {
 		if (lights->at(i).type != OBDEnums::LightTypes::LIGHT_SPOT) continue;
-		glBufferSubData(GL_UNIFORM_BUFFER, sizeof(glslLight) * MAX_LIGHTS, sizeof(glm::vec4) * lightNumber, spots.data());
+		glBufferSubData(GL_UNIFORM_BUFFER, SPOTS_OFFSET, sizeof(glm::vec4) * first, spots.data());
+		if (more > 0) glBufferSubData(GL_UNIFORM_BUFFER, MORE_SPOTS_OFFSET, sizeof(glm::vec4) * more, spots.data() + first);
 		break;
 	}
 	glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightsID);
@@ -215,6 +246,13 @@ void TCache::endFrame() {
 	drawingFrame = false;
 	lights->clear();
 	spots.clear();
+
+	// Not in every frame
+	if (ignoredLights > warnedLights) {
+		warnedLights = ignoredLights;
+		std::cerr << "Aviso: hay " << ignoredCapacity + ignoredLights << " luces activas, y un programa de shaders solo admite " << ignoredCapacity << ": las últimas no lo iluminan" << std::endl;
+	}
+	ignoredLights = 0;
 }
 
 bool TCache::canQueue() {
@@ -222,7 +260,7 @@ bool TCache::canQueue() {
 }
 
 void TCache::queueMesh(TMesh *m) {
-	QueuedMesh q = {m->getSortKey(), (u32) meshQueue.size(), m};
+	QueuedMesh q = {m->getSortKey(), m->getDepth(), (u32) meshQueue.size(), m};
 	meshQueue.push_back(q);
 }
 
@@ -230,7 +268,9 @@ void TCache::flushMeshes() {
 	if (meshQueue.empty()) return;
 
 	std::sort(meshQueue.begin(), meshQueue.end(), [](const QueuedMesh &a, const QueuedMesh &b) {
-		return a.key != b.key ? a.key < b.key : a.order < b.order;
+		if (a.key != b.key) return a.key < b.key;
+		if (a.depth != b.depth) return a.depth < b.depth;
+		return a.order < b.order;
 	});
 
 	// Look for copies: consecutive meshes with the same geometry and material

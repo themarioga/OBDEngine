@@ -1,6 +1,7 @@
 #include "TMesh.h"
 #include "Frustum.h"
 
+#include <cmath>
 #include <cstring>
 
 TMesh::TMesh(glslMesh *r, OBDMaterial *m) : TEntity() {
@@ -193,7 +194,7 @@ static uint64_t hash(const void *data, size_t size) {
 }
 
 void TMesh::refreshSortKey() {
-	// Transparent meshes go last and are not reordered, so all of them have the same key
+	// Transparent meshes go last and are only sorted by their depth, so all of them have the same key
 	if (textures.alphaTexture == 1) {
 		sortKey = 1ull << 63;
 		return;
@@ -221,6 +222,14 @@ const glm::mat4 &TMesh::getModelMatrix() const {
 
 uint64_t TMesh::getSortKey() const {
 	return sortKey;
+}
+
+f32 TMesh::getDepth() const {
+	if (textures.alphaTexture != 1) return 0;
+	const glm::vec3 center = mesh->hasBounds ? 0.5f * (mesh->aabbMin + mesh->aabbMax) : glm::vec3(0);
+	const f32 depth = (MV * glm::vec4(center, 1)).z;
+	// Without a valid position it has no order, and it cannot break the one of the rest
+	return std::isfinite(depth) ? depth : 0;
 }
 
 void TMesh::setCullable(bool c) {

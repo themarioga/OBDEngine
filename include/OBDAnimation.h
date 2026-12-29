@@ -84,8 +84,8 @@ class OBDAnimation : public OBDEntity {
 		OBDMaterial *getMaterial();
     private:
 		std::vector<ResourceOBJ*> *objects;
+		std::vector<std::shared_ptr<void>> resourceUses;
 		// Material
-		ResourceMTL *objectMaterial;
 		OBDMaterial *material;
 		// All frames
 		std::vector<OBDMesh*> *frames;

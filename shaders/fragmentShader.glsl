@@ -1,6 +1,8 @@
 #version 330 core
 
-#define MAX_LIGHTS 10
+#define MAX_LIGHTS 64
+#define FIRST_LIGHTS 10
+#define MORE_LIGHTS (MAX_LIGHTS - FIRST_LIGHTS)
 
 // Data structs
 struct myLight {
@@ -42,8 +44,10 @@ layout(location = 0) out vec4 FragColor;
 
 // Buffers
 layout (std140) uniform LightBuffer {
-    myLight lights[MAX_LIGHTS];
-    vec4 spots[MAX_LIGHTS]; // Direccion de cada foco y coseno de su angulo
+    myLight lights[FIRST_LIGHTS];
+    vec4 spots[FIRST_LIGHTS]; // Direccion de cada foco y coseno de su angulo
+    myLight moreLights[MORE_LIGHTS]; // El resto de las luces
+    vec4 moreSpots[MORE_LIGHTS];
 };
 
 layout (std140) uniform MaterialBuffer {
@@ -135,7 +139,8 @@ void main(){
     // Output color = addition of all the colors of the texture at the specified UV
     vec4 finalColor = vec4(0,0,0,0);
     for (int i = 0; i < lightAmount; i++){
-        finalColor.rgb = finalColor.rgb + Phong(lights[i], spots[i], surfaceColor.rgb, specularColor.rgb);
+        if (i < FIRST_LIGHTS) finalColor.rgb += Phong(lights[i], spots[i], surfaceColor.rgb, specularColor.rgb);
+        else finalColor.rgb += Phong(moreLights[i - FIRST_LIGHTS], moreSpots[i - FIRST_LIGHTS], surfaceColor.rgb, specularColor.rgb);
     }
 
 	if (tex.haveAlphaTexture == 1){

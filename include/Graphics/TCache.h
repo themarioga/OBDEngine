@@ -263,6 +263,7 @@ class TCache {
 
 		struct QueuedMesh {
 			uint64_t key;
+			f32 depth; // Only of the transparent ones, from back to front
 			u32 order;
 			TMesh *mesh;
 		};
@@ -283,6 +284,11 @@ class TCache {
         // Direction of each spot and cosine of its angle. In the buffer they go after all the lights, so the
         // shaders that do not know them still work
         std::vector<glm::vec4> spots;
+        // How many lights fit in the block of each program: applications may have old copies of the shader
+        std::map<GLuint, i32> lightCapacities;
+        i32 lightCapacity();
+        // The most lights that did not fit in this frame, and in any other that was warned
+        i32 ignoredLights, warnedLights, ignoredCapacity;
 };
 
 #endif

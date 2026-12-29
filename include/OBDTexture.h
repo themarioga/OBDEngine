@@ -40,6 +40,7 @@ class OBDTexture {
 
 		OBDEnums::TextureTypes type;
 		ResourceIMG *img;
+		std::shared_ptr<void> resourceUse;
 };
 
 #endif

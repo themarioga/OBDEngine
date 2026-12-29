@@ -9,6 +9,8 @@
 #include <set>
 
 #include "check.h"
+
+#include <sstream>
 #include "fake/gl.h"
 
 extern bool ffmpeg_no_decoder;
@@ -612,23 +614,35 @@ static void lights() {
 	Scene s;
 	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
 	std::vector<OBDLight*> all(1, s.light);
-	for (int i = 1; i < 12; i++) all.push_back(s.engine->createLight(OBDColor(1, 1, 1, 1), i + 1, 1, 1));
+	for (int i = 1; i < MAX_LIGHTS + 5; i++) all.push_back(s.engine->createLight(OBDColor(1, 1, 1, 1), i + 1, 1, 1));
 
 	auto uploaded = [&](int n) {
 		long size;
 		const glslLight *l = (const glslLight*) gl_uniform_buffer(1, &size);
-		if (gl_light_amount != n || size < (long) (n * sizeof(glslLight))) return false;
-		for (int i = 0; i < n; i++) if (l[i].intensity.x != i + 1) return false;
+		if (gl_light_amount != n || size != MAX_LIGHTS * 64) return false;
+		// After the first ones there is room for their spots
+		const glslLight *more = (const glslLight*) ((const char*) l + 64 * FIRST_LIGHTS);
+		for (int i = 0; i < n; i++) if ((i < FIRST_LIGHTS ? l[i] : more[i - FIRST_LIGHTS]).intensity.x != i + 1) return false;
 		return true;
 	};
 
-	for (int i = 3; i < 12; i++) all[i]->setActive(false);
+	for (int i = 3; i < MAX_LIGHTS + 5; i++) all[i]->setActive(false);
 	s.draw();
 	s.draw();
 	CHECK(uploaded(3) && gl_uploads == 1); // All at once, and the materials did not change
-	for (int i = 3; i < 12; i++) all[i]->setActive(true);
+	std::ostringstream warnings;
+	std::streambuf *previous = std::cerr.rdbuf(warnings.rdbuf());
+	for (int i = 3; i < MAX_LIGHTS + 5; i++) {
+		all[i]->setActive(true);
+		s.draw();
+		CHECK(uploaded(std::min(i + 1, MAX_LIGHTS)) && !gl_errors);
+		CHECK(warnings.str().empty() == (i < MAX_LIGHTS));
+	}
+	// Only once for each amount
+	size_t length = warnings.str().size();
 	s.draw();
-	CHECK(uploaded(MAX_LIGHTS) && !gl_errors);
+	std::cerr.rdbuf(previous);
+	CHECK(warnings.str().size() == length && warnings.str().find("69 luces") != std::string::npos);
 
 	// Without any light, the shader has to know it too
 	for (OBDLight *l : all) l->setActive(false);
@@ -637,7 +651,7 @@ static void lights() {
 	CHECK(s.draw() == 2 && gl_log[0].lights == 1 && uploaded(1));
 
 	delete o;
-	for (int i = 1; i < 12; i++) delete all[i];
+	for (int i = 1; i < MAX_LIGHTS + 5; i++) delete all[i];
 	s.end();
 }
 
@@ -989,10 +1003,23 @@ static void matrices() {
 		for (int i = 0; i < 16; i++) if (std::abs(gl_log[draw].model[i] - glm::value_ptr(expected)[i]) > 1e-4) return false;
 		return true;
 	};
+	// Each object in a different draw. They are transparent: their order depends on the camera
+	auto allRight = [&](std::vector<OBDObject*> objects) {
+		if (gl_draws != (int) objects.size()) return false;
+		std::set<int> used;
+		for (OBDObject *object : objects) {
+			int draw = 0;
+			while (draw < gl_draws && (used.count(draw) || !right(object, draw))) draw++;
+			if (draw == gl_draws) return false;
+			used.insert(draw);
+		}
+		return true;
+	};
 	auto step = [&]() {
 		// Twice: a frame must not depend on the previous one
 		for (int i = 0; i < 2; i++) {
-			if (s.draw() != 2 || !right(o, 0) || !right(still, 1)) return false;
+			s.draw();
+			if (!allRight({o, still})) return false;
 		}
 		return true;
 	};
@@ -1024,10 +1051,10 @@ static void matrices() {
 	s.draw();
 	third->getFirstNode()->setParent(b->getLastNode());
 	s.draw();
-	CHECK(gl_draws == 3 && right(o, 0) && right(third, 1) && right(still, 2));
+	CHECK(allRight({o, third, still}));
 	third->getFirstNode()->setParent(a->getLastNode());
 	s.draw();
-	CHECK(gl_draws == 3 && right(o, 0) && right(third, 1) && right(still, 2));
+	CHECK(allRight({o, third, still}));
 
 	// The rest of the methods of TTransform
 	TTransform *t = (TTransform*) o->getFirstNode()->getEntity();
@@ -1038,7 +1065,7 @@ static void matrices() {
 	for (auto &change : changes) {
 		change();
 		s.draw();
-		CHECK(right(o, 0));
+		CHECK(allRight({o, third, still}));
 	}
 
 	s.engine->setFrustumCulling(true);
@@ -1374,7 +1401,7 @@ static void spots() {
 	s.draw();
 	long size;
 	const glslLight *lights = (const glslLight*) gl_uniform_buffer(1, &size);
-	const glm::vec4 *spots = (const glm::vec4*) (lights + MAX_LIGHTS);
+	const glm::vec4 *spots = (const glm::vec4*) (lights + FIRST_LIGHTS);
 	CHECK(size == MAX_LIGHTS * 64 && !gl_errors);
 	CHECK(glm::distance(spots[1], glm::vec4(0, 0, 1, 0.5)) < 1e-5 && std::abs(lights[1].innerCosine - std::cos(glm::radians(48.0f))) < 1e-5);
 	l->setAngle(60, 60);
@@ -1513,6 +1540,134 @@ static void replacedTextures() {
 	delete plain;
 	delete loaded;
 	s.end();
+}
+
+// Programs with less room, like the old copies of the shader, get only the lights that they can have
+static void lightCapacity() {
+	int sizes[] = {480, 640, 192, 960, 4096}, capacities[] = {10, 10, 4, 10, 30};
+	for (int i = 0; i < 5; i++) {
+		gl_block_size = sizes[i];
+		Scene s;
+		OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
+		gl_block_size = 4096;
+		OBDSceneNode *n = s.engine->createShaderedSceneNode("new", VERTEX, FRAGMENT);
+		OBDObject *other = s.engine->createObject(n, 8, "data/m.obj", true);
+		std::vector<OBDLight*> all;
+		for (int k = 0; k < 29; k++) all.push_back(s.engine->createLight(OBDColor(1, 1, 1, 1), 1, 1, 1));
+		CHECK(s.draw() == 4 && !gl_errors);
+		unsigned program = s.engine->getRegisteredShaderProgram("new")->getShaderProgram();
+		for (int k = 0; k < 4; k++) CHECK(gl_log[k].lights == (gl_log[k].program == program ? 30 : capacities[i]));
+		for (OBDLight *l : all) delete l;
+		delete o;
+		delete other;
+		delete n;
+		s.end();
+	}
+}
+
+// Transparent meshes go from back to front, after the opaque ones
+static void transparentOrder() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	n->translate(glm::vec3(0, 0, 3));
+	std::vector<OBDObject*> objects;
+	int positions[] = {4, -2, 7, 0, -9, 3, 1};
+	for (int i = 0; i < 7; i++) {
+		// Red is its position. Some of them are in a node that is displaced
+		OBDObject *o = i % 2 ? s.engine->createObject(n, i + 1, "data/glass.obj", true) : s.engine->createObject(i + 1, "data/glass.obj", true);
+		o->setPosition(glm::vec3(0, 0, positions[i] - (i % 2 ? 3 : 0)));
+		o->getMaterial("glass")->setDiffuseColor(OBDColor(positions[i], 0, 0));
+		objects.push_back(o);
+	}
+	OBDObject *opaque = s.engine->createObject(20, "data/cube.obj", true);
+	auto order = [&]() {
+		std::vector<int> v;
+		const int draws = s.draw();
+		for (int i = draws - 7; i < draws; i++) v.push_back(gl_log[i].diffuse[0]);
+		return v;
+	};
+	s.engine->setFrustumCulling(false);
+	std::vector<int> front = {-9, -2, 0, 1, 3, 4, 7}, back(front.rbegin(), front.rend());
+	for (bool parallel : {false, true}) {
+		if (parallel) s.camera->setParallelProjection(30);
+		s.camera->setCameraPosition(glm::vec3(1, 2, 30));
+		CHECK(order() == front);
+		s.camera->setCameraPosition(glm::vec3(1, 2, -30));
+		CHECK(order() == back);
+		// Among them
+		s.camera->setCameraPosition(glm::vec3(0, 0, 2));
+		CHECK(order() == front);
+	}
+	// The ones at the same distance keep the order of the scene
+	for (int i = 0; i < 7; i++) objects[i]->setPosition(glm::vec3(0, 0, i % 2 ? -3 : 0));
+	CHECK(order() == order());
+	// An invalid position does not break the rest
+	objects[2]->setPosition(glm::vec3(NAN));
+	CHECK(order().size() == 7);
+	s.engine->setFrustumCulling(true);
+	for (OBDObject *o : objects) delete o;
+	delete opaque;
+	delete n;
+	s.end();
+}
+
+static void released() {
+	Scene s;
+	ResourceManager *r = s.engine->getResourceManager();
+	r->releaseUnusedResources(); // The code of the shaders
+	int buffers = gl_live(LIVE_BUFFERS);
+	for (int round = 0; round < 3; round++) {
+		OBDObject *a = s.engine->createObject(1, "data/m.obj", true), *b = s.engine->createObject(2, "data/m.obj", true);
+		CHECK(gl_live(LIVE_VAOS) == 2 && gl_live(LIVE_TEXTURES) == 1);
+		// The model and the image are used, and the MTL file is not
+		CHECK(!r->releaseResource("data/m.obj") && !r->releaseResource("data/t.png"));
+		CHECK(r->releaseUnusedResources() == 1 && !r->getLoadedResource("data/m.mtl"));
+		CHECK(s.draw() == 4);
+		delete a;
+		CHECK(!r->releaseResource("data/m.obj") && !r->releaseResource("data/t.png") && s.draw() == 2);
+		delete b;
+		// Nobody uses them, but they wait until they are asked for
+		CHECK(gl_live(LIVE_VAOS) == 2 && gl_live(LIVE_TEXTURES) == 1);
+		if (round == 1) CHECK(r->releaseResource("data/m.obj") && r->releaseResource("data/t.png") && !r->releaseResource("data/t.png"));
+		else CHECK(r->releaseUnusedResources() == 2);
+		CHECK(gl_live(LIVE_VAOS) == 0 && gl_live(LIVE_TEXTURES) == 0 && gl_live(LIVE_BUFFERS) == buffers && !gl_errors);
+		s.draw();
+	}
+	CHECK(!r->releaseResource("data/missing.obj") && r->releaseUnusedResources() == 0);
+
+	// Animations, images, textures without a material, and the ones that the application keeps
+	OBDAnimation *a = s.engine->createAnimation({"data/m.obj", "data/cube.obj"}, "data/m.mtl", false);
+	OBDTexture *t = s.engine->createTexture(DIFFUSE, "data/gray1.png");
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDImage *i = s.engine->createImage(n, s.engine->getRegisteredShaderProgram("default"), "data/checker.png");
+	std::shared_ptr<void> kept = r->getResource("data/n.mtl", true)->use();
+	r->getResource("data/height.png", true);
+	CHECK(r->releaseUnusedResources() == 2); // height.png and m.mtl
+	s.draw();
+	delete a;
+	CHECK(r->releaseUnusedResources() == 2);
+	delete t;
+	CHECK(r->releaseUnusedResources() == 1);
+	delete i;
+	CHECK(r->releaseUnusedResources() == 1);
+	kept.reset();
+	CHECK(r->releaseResource("data/n.mtl"));
+
+	// A texture that is still arriving is not lost, whenever it is loaded
+	OBDObject *o = s.engine->createObject(3, "data/m.obj", false);
+	for (int k = 0; k < 3; k++) s.engine->loadObjectTexturesFromMTL(o, (ResourceMTL*) r->getResource("data/m.mtl", true), false);
+	for (int k = 0; k < 2000 && !o->getMaterial("red")->getTexture(DIFFUSE); k++) {
+		s.draw();
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		r->releaseUnusedResources();
+	}
+	CHECK(o->getMaterial("red")->getTexture(DIFFUSE) && s.draw() == 2);
+	delete o;
+	delete n;
+	kept = r->getResource("data/n.mtl", true)->use();
+	s.end();
+	CHECK(gl_live(LIVE_TEXTURES) == 0 && gl_live(LIVE_VAOS) == 0);
+	// kept outlives the engine
 }
 
 static bool fails(std::function<void()> action) {
@@ -1703,7 +1858,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {
