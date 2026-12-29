@@ -455,6 +455,8 @@ namespace NAMESPACE
 
 			bool listening = false;
 			std::string meshname;
+			// Number for the next mesh of the group, if it uses several materials
+			int meshNumber = 2;
 
 			Mesh tempMesh;
 
@@ -487,6 +489,7 @@ namespace NAMESPACE
 				// Generate a Mesh Object or Prepare for an object to be created
 				if (token == "o" || token == "g" || curline[0] == 'g')
 				{
+					meshNumber = 2;
 					if (!listening)
 					{
 						listening = true;
@@ -624,16 +627,16 @@ namespace NAMESPACE
 					{
 						// Create Mesh
 						tempMesh = Mesh(Vertices, Indices);
-						tempMesh.MeshName = meshname;
-						int i = 2;
-						while(1) {
-							tempMesh.MeshName = meshname + "_" + std::to_string(i);
+						// Name it after the group, with the first number that is free
+						bool repeated;
+						do {
+							tempMesh.MeshName = meshname + "_" + std::to_string(meshNumber++);
 
+							repeated = false;
 							for (auto &m : LoadedMeshes)
 								if (m.MeshName == tempMesh.MeshName)
-									continue;
-							break;
-						}
+									repeated = true;
+						} while (repeated);
 
 						// Insert Mesh
 						LoadedMeshes.push_back(tempMesh);

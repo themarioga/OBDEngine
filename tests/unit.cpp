@@ -214,6 +214,16 @@ static void materials() {
 	s.end();
 }
 
+// A group with several materials is split into meshes, and none of them can be lost
+static void meshesPerMaterial() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/multi.obj", true);
+	CHECK(o->getMeshAmount() == 6 && o->getMaterials()->size() == 6);
+	CHECK(s.draw() == 6);
+	delete o;
+	s.end();
+}
+
 static void textures() {
 	Scene s;
 	OBDTexture *a = s.engine->createTexture(DIFFUSE, "data/t.png");
@@ -441,7 +451,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> tests = {
 		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
-		{"materials", materials}, {"textures", textures}, {"imageChannels", imageChannels},
+		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"materialUploads", materialUploads}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};

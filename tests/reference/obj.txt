@@ -3,10 +3,10 @@ m | b | blue | 3 vertices 64e18eff42aa80e5 | 3 indices 756241e1be8c9396
 cube | cube_2 | checker | 12 vertices 0307bfc51ad02625 | 18 indices 8859751fff59aae7
 cube | cube | plain | 12 vertices ea45cd9c1a48f925 | 18 indices 8859751fff59aae7
 multi | cube_2 | checker | 4 vertices 735e1a37c62a4f25 | 6 indices df9c258beaf17c27
-multi | cube_2 | plain | 4 vertices c64c5f34517bb925 | 6 indices df9c258beaf17c27
-multi | cube_2 | green | 4 vertices 8f95064ee4926425 | 6 indices df9c258beaf17c27
-multi | cube_2 | white | 4 vertices e13a0e58d9cf0a25 | 6 indices df9c258beaf17c27
-multi | cube_2 | pink | 4 vertices 74889d7695e34825 | 6 indices df9c258beaf17c27
+multi | cube_3 | plain | 4 vertices c64c5f34517bb925 | 6 indices df9c258beaf17c27
+multi | cube_4 | green | 4 vertices 8f95064ee4926425 | 6 indices df9c258beaf17c27
+multi | cube_5 | white | 4 vertices e13a0e58d9cf0a25 | 6 indices df9c258beaf17c27
+multi | cube_6 | pink | 4 vertices 74889d7695e34825 | 6 indices df9c258beaf17c27
 multi | cube | gray | 4 vertices 71fdb40e7974ed25 | 6 indices df9c258beaf17c27
 grid | grid |  | 10000 vertices be351c973da77744 | 58806 indices c939d610f1e0b851
 zeros | zeros |  | 4 vertices 8d8174c487bab1c5 | 6 indices 7cac7275067cef24
