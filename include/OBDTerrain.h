@@ -92,8 +92,6 @@ class OBDTerrain : public OBDEntity {
 		std::vector<glm::vec3> vertex_vector;
 
 		// Buffers
-		std::vector<f32> *vbo;
-		std::vector<u32> *ibo;
 		GLuint vboid;
 		GLuint iboid;
 		

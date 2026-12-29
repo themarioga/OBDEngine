@@ -1688,6 +1688,158 @@ static void copyFile(std::string from, std::string to) {
 	out << in.rdbuf();
 }
 
+// Materials that are transparent without an alpha texture
+static void opacity() {
+	Scene s;
+	s.camera->setCameraPosition(glm::vec3(0, 0, 30));
+	std::vector<OBDObject*> objects;
+	int positions[] = {4, -2, 7, 0};
+	for (int i = 0; i < 4; i++) {
+		OBDObject *o = s.engine->createObject(i + 1, "data/glass.obj", false);
+		o->setPosition(glm::vec3(0, 0, positions[i]));
+		o->getMaterial("glass")->setDiffuseColor(OBDColor(positions[i], 0, 0));
+		objects.push_back(o);
+	}
+	auto glass = [&](int i) { return objects[i]->getMaterial("glass"); };
+	auto order = [&]() {
+		std::vector<int> v;
+		const int draws = s.draw();
+		for (int i = 0; i < draws; i++) v.push_back(gl_log[i].diffuse[0]);
+		return v;
+	};
+	auto last = [&]() {
+		long size;
+		const glslMaterial *m = (const glslMaterial*) gl_uniform_buffer(2, &size);
+		return size == 64 ? m->opacity : -1;
+	};
+	typedef std::vector<int> Order;
+	for (int i = 0; i < 4; i++) CHECK(!glass(i)->isTransparent() && glass(i)->getOpacity() == 1);
+	s.draw();
+	CHECK(last() == 1);
+
+	// The transparent ones, the last
+	glass(2)->setOpacity(0.5);
+	glass(3)->setTransparent(true);
+	Order o = order();
+	CHECK(o[2] == 0 && o[3] == 7 && last() == 0.5);
+	for (int i = 0; i < 4; i++) glass(i)->setOpacity(0.25);
+	CHECK(order() == (Order{-2, 0, 4, 7}) && last() == 0.25);
+	s.camera->setCameraPosition(glm::vec3(0, 0, -30));
+	CHECK(order() == (Order{7, 4, 0, -2}));
+
+	// And opaque again
+	glass(2)->setOpacity(3);
+	CHECK(glass(2)->getOpacity() == 1 && !glass(2)->isTransparent() && order()[0] == 7);
+	s.camera->setCameraPosition(glm::vec3(0, 0, 30));
+	CHECK(order() == (Order{7, -2, 0, 4}));
+	glass(2)->setOpacity(-1);
+	CHECK(glass(2)->getOpacity() == 0 && order()[3] == 7);
+	glass(3)->setOpacity(1);
+	CHECK(glass(3)->isTransparent());
+	glass(3)->setTransparent(false);
+	CHECK(!glass(3)->isTransparent() && order()[0] == 0);
+	for (OBDObject *i : objects) delete i;
+	s.end();
+}
+
+// The objects under other programs are also found from the default layer, that does not move them
+static void selectionShaded() {
+	Scene s;
+	OBDSceneNode *own = s.engine->createShaderedSceneNode("own", VERTEX, FRAGMENT), *below = s.engine->createSceneNode(own);
+	OBDSceneNode *layer = s.engine->getDefaultLayer();
+	OBDObject *a = s.engine->createObject(1, "data/glass.obj", true), *b = s.engine->createObject(own, 1, "data/glass.obj", true);
+	OBDObject *c = s.engine->createObject(below, 1, "data/glass.obj", true);
+	b->setPosition(glm::vec3(0, 0, 5));
+	c->setPosition(glm::vec3(0, 0, -5));
+	OBDLine line;
+	line.start = glm::vec3(0.5, 0, 100);
+	line.end = glm::vec3(0.5, 0, -100);
+	typedef std::vector<OBDObject*> Objects;
+	CHECK(layer->getCollisions(line) == (Objects{b, a, c}) && own->getCollisions(line) == (Objects{b, c}));
+	CHECK(layer->getCollisionID(line).size() == 1);
+	layer->setPosition(glm::vec3(10, 0, 0));
+	CHECK(layer->getCollisions(line) == (Objects{b, c}));
+	layer->setPosition(glm::vec3(0, 0, 0));
+	own->setActive(false);
+	CHECK(layer->getCollisions(line) == (Objects{a}));
+	own->setActive(true);
+	delete own;
+	CHECK(layer->getCollisions(line) == (Objects{a}));
+	delete a;
+	delete b;
+	delete c;
+	delete below;
+	// The node outlives the engine
+	OBDSceneNode *late = s.engine->createShaderedSceneNode("late", VERTEX, FRAGMENT);
+	s.end();
+	delete late;
+}
+
+// The vertices are only in memory while they are needed
+static void geometry() {
+	const std::string path = "build/geometry.obj";
+	auto throws = [](std::function<void()> f) {
+		try { f(); } catch (OBDError&) { return true; }
+		return false;
+	};
+	auto inMemory = [](ResourceOBJ *r) {
+		size_t n = 0;
+		for (auto &m : *r->getMeshes()) n += m.second->vbo->size() + m.second->ibo->size();
+		return n;
+	};
+	ResourceOBJ original;
+	original.load("data/multi.obj");
+	auto same = [&](std::map<std::string, ResourceMesh*> *meshes) {
+		if (meshes->size() != original.getResource()->size()) return false;
+		for (auto &m : *original.getResource()) {
+			ResourceMesh *other = meshes->at(m.first);
+			if (*other->vbo != *m.second->vbo || *other->ibo != *m.second->ibo || other->numIndices != m.second->ibo->size() || !other->numIndices) return false;
+		}
+		return true;
+	};
+
+	Scene s;
+	ResourceManager *r = s.engine->getResourceManager();
+	copyFile("data/cube.mtl", "build/cube.mtl");
+	copyFile("data/multi.obj", path);
+	OBDObject *a = s.engine->createObject(1, path, false);
+	ResourceOBJ *model = (ResourceOBJ*) r->getLoadedResource(path);
+	CHECK(inMemory(model) == 0);
+	// More objects do not need them
+	std::remove(path.c_str());
+	OBDObject *b = s.engine->createObject(2, path, false);
+	CHECK(s.draw() == 2 * (int) a->getMeshAmount() && inMemory(model) == 0);
+	// Without the file, or with another one
+	CHECK(throws([&]() { model->getResource(); }));
+	copyFile("data/cube.obj", path);
+	CHECK(throws([&]() { model->getResource(); }) && inMemory(model) == 0);
+	copyFile("data/multi.obj", path);
+	CHECK(same(model->getResource()));
+	// From now on they are kept
+	std::remove(path.c_str());
+	OBDObject *c = s.engine->createObject(3, path, false);
+	CHECK(same(model->getResource()));
+
+	// Asked for before creating the object: the pointers are still valid
+	ResourceOBJ *early = (ResourceOBJ*) r->getResource("data/multi.obj", true);
+	std::vector<f32> *vbo = early->getResource()->begin()->second->vbo;
+	const f32 *data = vbo->data();
+	OBDObject *d = s.engine->createObject(4, "data/multi.obj", true);
+	CHECK(vbo->data() == data && same(early->getMeshes()));
+
+	// An animation only uses the first mesh: the others still have theirs, and can be used later
+	OBDAnimation *animation = s.engine->createAnimation({"data/m.obj", "data/m.obj"}, "data/m.mtl", true);
+	ResourceOBJ *frame = (ResourceOBJ*) r->getLoadedResource("data/m.obj");
+	CHECK(frame->getMeshes()->begin()->second->vbo->empty() && inMemory(frame) > 0);
+	OBDObject *e = s.engine->createObject(5, "data/m.obj", true);
+	CHECK(inMemory(frame) == 0 && !gl_errors);
+	s.draw();
+	for (OBDObject *o : {a, b, c, d, e}) delete o;
+	delete animation;
+	s.end();
+	std::remove("build/cube.mtl");
+}
+
 // The pixels are only in memory while they are needed
 static void pixels() {
 	const std::string path = "build/pixels.png";
@@ -2023,7 +2175,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

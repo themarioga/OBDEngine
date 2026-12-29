@@ -18,17 +18,17 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 
 	for (int i = 0; i < o->size(); i++) {
 		resourceUses.push_back(o->at(i)->use());
-		o->at(i)->setupMesh(o->at(i)->getResource()->begin()->second);
+		o->at(i)->setupMesh(o->at(i)->getMeshes()->begin()->second);
 		glslMesh *tmp = new glslMesh();
-		tmp -> VAO = o->at(i)->getResource()->begin()->second->VAO;
-		tmp -> num_indices = o->at(i)->getResource()->begin()->second->ibo->size();
+		tmp -> VAO = o->at(i)->getMeshes()->begin()->second->VAO;
+		tmp -> num_indices = o->at(i)->getMeshes()->begin()->second->numIndices;
 		tmp -> hasBounds = true;
-		tmp -> aabbMin = o->at(i)->getResource()->begin()->second->aabbMin;
-		tmp -> aabbMax = o->at(i)->getResource()->begin()->second->aabbMax;
+		tmp -> aabbMin = o->at(i)->getMeshes()->begin()->second->aabbMin;
+		tmp -> aabbMax = o->at(i)->getMeshes()->begin()->second->aabbMax;
 
         OBDMesh *tempMesh = new OBDMesh(tmp, material);
 		tempMesh -> setMaterialName(m -> getResource()->begin()->first);
-		tempMesh -> setBoundingBox(o -> at(i)->getResource()->begin()->second->aabbMin, o->at(i)->getResource()->begin()->second->aabbMax);
+		tempMesh -> setBoundingBox(o -> at(i)->getMeshes()->begin()->second->aabbMin, o->at(i)->getMeshes()->begin()->second->aabbMax);
 
         tempMesh -> getFirstNode()->setParent(scaleNode);
         scaleNode -> addChild(tempMesh->getFirstNode());
@@ -37,6 +37,7 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 		tempMesh -> setActive(i == 0);
 
 		frames -> push_back(tempMesh);
+		o->at(i)->freeGeometry();
 	}
 
     p -> addChild(this);

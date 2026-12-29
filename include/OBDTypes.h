@@ -87,7 +87,13 @@ struct glslMaterial {
     glm::vec4 specularColor;
 
 	GLfloat shininess;
+
+	GLfloat opacity = 1;
+
+	// The block takes whole vectors
+	GLfloat padding[2];
 };
+static_assert(sizeof(glslMaterial) == 64, "glslMaterial must match MaterialBuffer");
 
 // Texture data to use in shaders
 struct glslTexture {

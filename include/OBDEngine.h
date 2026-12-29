@@ -228,8 +228,12 @@ class OBDEngine {
 		OBDTexture *createTexture(OBDEnums::TextureTypes, std::string);
 
 		/**
-		 * @brief Create a Overall Scene Node object
+		 * @brief Create a node whose entities are drawn with another program. It hangs from the root, so the default
+		 * layer does not move or hide it, but getCollisions of the default layer also finds its objects
 		 * 
+		 * @param sN name of the program
+		 * @param vs path of the vertex shader
+		 * @param fs path of the fragment shader
 		 * @return OBDSceneNode* 
 		 */
 		OBDSceneNode* createShaderedSceneNode(std::string sN, std::string vs, std::string fs);

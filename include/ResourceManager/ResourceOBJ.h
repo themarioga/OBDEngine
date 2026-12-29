@@ -6,9 +6,12 @@
 
 struct ResourceMesh {
     std::string name;
-    // Buffers
+    // Buffers. Empty while they are only in the GPU: see ResourceOBJ::getResource
     std::vector<f32> *vbo;
     std::vector<u32> *ibo;
+    // Sizes of the buffers, also when they are empty
+    u32 numValues;
+    u32 numIndices;
     // Buffer ids
 	GLuint VAO;
 	GLuint VBO;
@@ -67,9 +70,9 @@ class ResourceOBJ : public Resource {
         const char *getIdentifier();
 
         /**
-         * @brief Get the Resource object
+         * @brief Get the meshes. The engine only keeps their vertices and indices until they are in the GPU: then,
+         * this reads the file again. From this call on, they are kept until the resource is freed
          * 
-         * @return std::map<std::string, ResourceMesh*>* mesh Array wth all the data relative to this resource
          */
         std::map<std::string, ResourceMesh*> *getResource();
 
@@ -79,7 +82,24 @@ class ResourceOBJ : public Resource {
          * @return std::string 
          */
         std::string getDefaultMaterialPath();
+
+        /**
+         * @brief The same as getResource, but the vertices and the indices can be missing
+         * 
+         */
+        std::map<std::string, ResourceMesh*> *getMeshes();
+
+        /**
+         * @brief Free the vertices and the indices that are already in the GPU, unless getResource has given them.
+         * They are read again if they are needed
+         * 
+         */
+        void freeGeometry();
     private:
+        // To read it again
+        std::string file;
+        bool geometryGiven;
+        void readGeometry();
 
         std::map<std::string, ResourceMesh*> *meshArray;
         std::string defaultMaterialPath;

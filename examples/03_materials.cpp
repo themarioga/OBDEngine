@@ -1,8 +1,8 @@
-// Colors, shininess and the four kinds of texture of a material.
+// Colors, shininess, opacity and the four kinds of texture of a material.
 #include "example.h"
 
 int main() {
-	Example example("Materials", "SPACE: change the color of the first sphere");
+	Example example("Materials", "SPACE: change the color of the first sphere\nO: make it translucent, or opaque again");
 	OBDEngine *engine = example.engine;
 	OBDLight *light = example.createLight();
 	light->setPosition(glm::vec3(14, 6, 12));
@@ -57,6 +57,8 @@ int main() {
 			red = !red;
 			first->setDiffuseColor(red ? OBDColor(0.9, 0.3, 0.2) : OBDColor(0.3, 0.8, 0.3));
 		}
+		// It does not need a texture
+		if (example.pressed(GLFW_KEY_O)) first->setOpacity(first->isTransparent() ? 1 : 0.4);
 		example.draw();
 	}
 

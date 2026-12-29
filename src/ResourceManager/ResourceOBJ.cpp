@@ -16,6 +16,7 @@ static void deleteMesh(ResourceMesh *mesh) {
 
 ResourceOBJ::ResourceOBJ() {
 	meshArray = new std::map<std::string, ResourceMesh*>();
+	geometryGiven = false;
 }
 
 ResourceOBJ::~ResourceOBJ() {
@@ -95,10 +96,51 @@ void ResourceOBJ::load(const char *path) {
         
         tempMesh->vbo = vbo;
         tempMesh->ibo = new std::vector<u32>(curMesh.Indices.begin(), curMesh.Indices.end());
+        tempMesh->numValues = tempMesh->vbo->size();
+        tempMesh->numIndices = tempMesh->ibo->size();
 
         // Only the first mesh with a given name is kept
         if (!meshArray->insert(std::pair<std::string, ResourceMesh*>(curMesh.MeshName, tempMesh)).second) deleteMesh(tempMesh);
     }
+    file = path;
+}
+
+static bool isFree(const ResourceMesh *mesh) {
+	return mesh->vbo->size() != mesh->numValues || mesh->ibo->size() != mesh->numIndices;
+}
+
+void ResourceOBJ::freeGeometry() {
+	// Without a file it could not be read again
+	if (geometryGiven || file.empty()) return;
+	for (std::map<std::string, ResourceMesh*>::iterator it = meshArray->begin(); it != meshArray->end(); ++it) {
+		if (!it->second->isSetup) continue;
+		std::vector<f32>().swap(*it->second->vbo);
+		std::vector<u32>().swap(*it->second->ibo);
+	}
+}
+
+void ResourceOBJ::readGeometry() {
+	bool missing = false;
+	for (std::map<std::string, ResourceMesh*>::iterator it = meshArray->begin(); it != meshArray->end(); ++it) {
+		missing |= isFree(it->second);
+	}
+	if (!missing || file.empty()) return;
+
+	ResourceOBJ again;
+	again.load(file.c_str());
+	// Everything or nothing
+	for (std::map<std::string, ResourceMesh*>::iterator it = meshArray->begin(); it != meshArray->end(); ++it) {
+		std::map<std::string, ResourceMesh*>::iterator other = again.meshArray->find(it->first);
+		if (other == again.meshArray->end() || other->second->numValues != it->second->numValues || other->second->numIndices != it->second->numIndices) {
+			throw OBDError("el modelo '" + file + "' ha cambiado desde que se cargó");
+		}
+	}
+	for (std::map<std::string, ResourceMesh*>::iterator it = meshArray->begin(); it != meshArray->end(); ++it) {
+		if (!isFree(it->second)) continue;
+		ResourceMesh *other = again.meshArray->at(it->first);
+		it->second->vbo->swap(*other->vbo);
+		it->second->ibo->swap(*other->ibo);
+	}
 }
 
 void ResourceOBJ::release() {
@@ -106,6 +148,8 @@ void ResourceOBJ::release() {
 		deleteMesh(it->second);
 	}
     meshArray->clear();
+	file.clear();
+	geometryGiven = false;
 }
 
 void ResourceOBJ::setupMesh(ResourceMesh *mesh) {
@@ -147,6 +191,12 @@ const char *ResourceOBJ::getIdentifier() {
 }
 
 std::map<std::string, ResourceMesh*> *ResourceOBJ::getResource() {
+	readGeometry();
+	geometryGiven = true;
+    return meshArray;
+}
+
+std::map<std::string, ResourceMesh*> *ResourceOBJ::getMeshes() {
     return meshArray;
 }
 

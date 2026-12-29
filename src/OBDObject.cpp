@@ -5,14 +5,14 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
 	meshes = new std::map<std::string, OBDMesh*>();
 	materials = new std::map<std::string, OBDMaterial*>();
 
-    std::map<std::string, ResourceMesh*> *meshmap = obj->getResource();
+    std::map<std::string, ResourceMesh*> *meshmap = obj->getMeshes();
 
     for (std::map<std::string, ResourceMesh*>::iterator it = meshmap->begin(); it != meshmap->end(); ++it) {
 		obj->setupMesh(it->second);
 
 		glslMesh *tmp = new glslMesh();
 		tmp->VAO = it->second->VAO;
-		tmp->num_indices = it->second->ibo->size();
+		tmp->num_indices = it->second->numIndices;
 		tmp->hasBounds = true;
 		tmp->aabbMin = it->second->aabbMin;
 		tmp->aabbMax = it->second->aabbMax;
@@ -28,6 +28,8 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
 
         meshes->insert(std::pair<std::string, OBDMesh*>(it->second->name, tempMesh));
     }
+
+	obj->freeGeometry();
 
 	ID = id;
 

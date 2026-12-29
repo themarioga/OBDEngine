@@ -195,6 +195,22 @@ static void behindGlass() {
 	look(glm::vec3(0, 2, 10), glm::vec3(0, 0, 0));
 }
 
+// Without alpha textures: half transparent cubes, a copy of them with another program, one with an alpha
+// texture too, and one that cannot be seen. The first ones are the nearest
+static void opacity() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
+	OBDSceneNode *own = engine->createShaderedSceneNode("own", ownVertexShader, SHADERS "fragmentShader.glsl");
+	for (int i = 0; i < 4; i++) {
+		OBDObject *o = object(i % 2 ? own : engine->getDefaultLayer(), "data/cube.obj", glm::vec3(1.5 * i - 3, 0.3 * i, 3 - 2.5 * i), glm::vec3(0, 20, 0));
+		for (auto &m : *o->getMaterials()) m.second->setOpacity(0.5);
+	}
+	object("data/glass.obj", glm::vec3(3.5, -1, 2))->getMaterial("glass")->setOpacity(0.4);
+	OBDObject *invisible = object("data/cube.obj", glm::vec3(0, 0, 5));
+	for (auto &m : *invisible->getMaterials()) m.second->setOpacity(0);
+	object("data/cube.obj", glm::vec3(0, 0, -9), glm::vec3(0), glm::vec3(6, 0.5, 1));
+	look(glm::vec3(0, 3, 10), glm::vec3(0, 0, 0));
+}
+
 // More lights than the first shader accepted: a grid of points and two rows of spots
 static void manyLights() {
 	object("data/cube.obj", glm::vec3(0, -1, 0), glm::vec3(0), glm::vec3(8, 0.5, 6));
@@ -294,7 +310,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
 		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles}, {"spots", spots},
-		{"glasses", glasses}, {"manyLights", manyLights}, {"behindGlass", behindGlass},
+		{"glasses", glasses}, {"manyLights", manyLights}, {"behindGlass", behindGlass}, {"opacity", opacity},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
@@ -342,7 +358,7 @@ int main(int argc, char **argv) {
 		if (different) printf("%d different pixels\n", different);
 		if (different > MAX_DIFFERENT_PIXELS) save("build/" + test + ".tga", p);
 		CHECK(different <= MAX_DIFFERENT_PIXELS);
-		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses" || name == "behindGlass");
+		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses" || name == "behindGlass" || name == "opacity");
 	}
 	PASS();
 }

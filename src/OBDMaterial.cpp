@@ -133,6 +133,22 @@ void OBDMaterial::setTexture(OBDTexture *p) {
 	}
 }
 
+void OBDMaterial::setOpacity(f32 opacity) {
+	material->opacity = std::min(std::max(opacity, 0.0f), 1.0f);
+}
+
+f32 OBDMaterial::getOpacity() {
+	return material->opacity;
+}
+
+void OBDMaterial::setTransparent(bool t) {
+	transparent = t;
+}
+
+bool OBDMaterial::isTransparent() {
+	return transparent || material->opacity < 1 || activeTextures->alphaTexture == 1;
+}
+
 std::string OBDMaterial::getMaterialName() {
 	return name;
 }

@@ -20,6 +20,9 @@ int main() {
 	toon->setPosition(glm::vec3(2.5, 0, 0));
 	toon->getMaterial("plain")->setDiffuseColor(OBDColor(0.9, 0.6, 0.2));
 
+	// If your shader makes it transparent, say so with setTransparent(true) in its material: the engine cannot
+	// know it, and has to draw it after what is behind
+
 	// The engine only sends the uniforms that it knows. The rest, with OpenGL
 	GLuint program = engine->getRegisteredShaderProgram("toon")->getShaderProgram();
 	GLint timeUniform = glGetUniformLocation(program, "time");

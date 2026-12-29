@@ -23,6 +23,7 @@ struct myMaterial {
     vec4 specularColor;
 
 	float shininess;
+	float opacity;
 };
 
 struct myTexture {
@@ -148,6 +149,7 @@ void main(){
 	} else {
 		finalColor.a = 1;
 	}
+	finalColor.a *= material.opacity;
 
     FragColor = finalColor;
 }

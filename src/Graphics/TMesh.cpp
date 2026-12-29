@@ -52,7 +52,7 @@ void TMesh::beginDraw() {
 	refreshMaterial();
 
 	// Draw it later, next to the ones with the same material
-	if (textures.alphaTexture == 1 && cache.canQueueTransparent()) cache.queueTransparent(this);
+	if (material->isTransparent() && cache.canQueueTransparent()) cache.queueTransparent(this);
 	else if (cache.canQueue()) cache.queueMesh(this);
 	else draw(nullptr);
 }

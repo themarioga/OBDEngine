@@ -236,7 +236,8 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(std::string sN, std::string vs,
     registerShaderProgram(sN, p);
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), rootNode);
 	shaderNodes.push_back(t);
-	return new OBDSceneNode(t);
+	// It is not below the default layer, so it does not follow it, but its objects are searched from there
+	return new OBDSceneNode(t, defaultSceneNode);
 }
 
 OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string sN, std::string vs, std::string fs) {

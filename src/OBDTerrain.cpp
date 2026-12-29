@@ -13,8 +13,9 @@ OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32
 	}
 	terrain->buildMesh();
 
-	vbo = new std::vector<f32>(terrain->vertices, terrain->vertices+(terrain->num_vertices*8));
-	ibo = new std::vector<u32>(terrain->indices, terrain->indices+terrain->num_indices);
+	// Only until they are in the GPU: the queries use the ones of terrain
+	std::vector<f32> *vbo = new std::vector<f32>(terrain->vertices, terrain->vertices+(terrain->num_vertices*8));
+	std::vector<u32> *ibo = new std::vector<u32>(terrain->indices, terrain->indices+terrain->num_indices);
 
 	//Octree
 	vertex_vector = std::vector<glm::vec3>(terrain->glm_vertices, terrain->glm_vertices + terrain->num_vertices);
@@ -59,6 +60,8 @@ OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32
 	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, (3 + 3 + 2) * sizeof(f32), BUFFER_OFFSET((3 + 3) * sizeof(f32)));
 	
 	glBindVertexArray(0);
+	delete vbo;
+	delete ibo;
 
 	//Empty material
 	material = new OBDMaterial();
@@ -79,17 +82,11 @@ OBDTerrain::~OBDTerrain() {
 	delete octree;
 	delete mesh;
 	delete material;
-	vbo->clear();
-	delete vbo;
-	ibo->clear();
-	delete ibo;
 
 	terrain = nullptr;
 	octree = nullptr;
 	mesh = nullptr;
 	material = nullptr;
-	vbo = nullptr;
-	ibo = nullptr;
 }
 
 void OBDTerrain::refreshModelMatrix(glm::mat4 parent) {
