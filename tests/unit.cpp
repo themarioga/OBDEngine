@@ -379,8 +379,59 @@ static void lights() {
 	s.draw();
 	CHECK(uploaded(MAX_LIGHTS) && !gl_errors);
 
+	// Without any light, the shader has to know it too
+	for (OBDLight *l : all) l->setActive(false);
+	CHECK(s.draw() == 2 && gl_log[0].lights == 0 && gl_log[1].lights == 0 && gl_uploads == 0);
+	all[0]->setActive(true);
+	CHECK(s.draw() == 2 && gl_log[0].lights == 1 && uploaded(1));
+
 	delete o;
 	for (int i = 1; i < 12; i++) delete all[i];
+	s.end();
+}
+
+// Nodes with their own program receive the lights visited before them, and the ones inside
+static void lightsInOtherPrograms() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDSceneNode *own = s.engine->createShaderedSceneNode(n, "own", VERTEX, FRAGMENT);
+	OBDSceneNode *inner = s.engine->createShaderedSceneNode(own, "inner", VERTEX, FRAGMENT);
+	OBDObject *a = s.engine->createObject(inner, 1, "data/glass.obj", true);
+	OBDLight *inside = new OBDLight(inner, OBDColor(1, 1, 1, 1), 2, 1, 1);
+	OBDObject *b = s.engine->createObject(inner, 2, "data/glass.obj", true);
+	OBDObject *c = s.engine->createObject(own, 3, "data/glass.obj", true);
+	OBDSceneNode *after = s.engine->createSceneNode();
+	OBDObject *d = s.engine->createObject(after, 4, "data/glass.obj", true);
+
+	auto lights = [&](std::vector<int> expected) {
+		if (s.draw() != 4 || gl_errors) return false;
+		for (int i = 0; i < 4; i++) if (gl_log[i].lights != expected[i]) return false;
+		return true;
+	};
+	for (int frame = 0; frame < 2; frame++) CHECK(lights({1, 2, 2, 2}));
+	unsigned programs[] = {gl_log[0].program, gl_log[1].program, gl_log[2].program, gl_log[3].program};
+	CHECK(programs[0] == programs[1] && programs[1] != programs[2] && programs[2] != programs[3] && programs[3] != programs[0]);
+	inside->setActive(false);
+	for (int frame = 0; frame < 2; frame++) CHECK(lights({1, 1, 1, 1}));
+	s.light->setActive(false);
+	CHECK(lights({0, 0, 0, 0}));
+	s.light->setActive(true);
+
+	// Without drawing any mesh before entering
+	d->setActive(false);
+	OBDLight *second = s.engine->createLight(OBDColor(1, 1, 1, 1), 3, 1, 1);
+	CHECK(s.draw() == 3 && gl_log[0].lights == 2 && gl_log[2].lights == 2);
+
+	delete second;
+	delete inside;
+	delete a;
+	delete b;
+	delete c;
+	delete d;
+	delete after;
+	delete inner;
+	delete own;
+	delete n;
 	s.end();
 }
 
@@ -791,7 +842,7 @@ int main(int argc, char **argv) {
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
 		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
-		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

@@ -55,7 +55,11 @@ struct glslLight {
 	GLfloat attenuationCoeficient;
 	
     i32 type;
+
+	// std140 rounds the size of each element of an array up to a multiple of 16 bytes
+	f32 padding;
 };
+static_assert(sizeof(glslLight) == 48, "glslLight must match the array of LightBuffer");
 
 inline bool operator==(const glslLight& l, const glslLight& r) { return (l.position == r.position && l.intensity == r.intensity && l.ambientCoeficient == r.ambientCoeficient && l.attenuationCoeficient == r.attenuationCoeficient) == 0; }
 

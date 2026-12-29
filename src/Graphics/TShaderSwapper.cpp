@@ -10,12 +10,14 @@ TShaderSwapper::~TShaderSwapper() {
 
 void TShaderSwapper::beginDraw() {
 	cache.flushMeshes();
-	// Pending lights belong to the program in use until now
+	// The program that starts now shares the buffer of lights
 	cache.uploadLights();
 	cache.enterShader(programID);
 }
 
 void TShaderSwapper::endDraw() {
+	// Lights inside that no mesh needed yet
+	cache.uploadLights();
 	cache.leaveShader();
 }
 

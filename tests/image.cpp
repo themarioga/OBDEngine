@@ -89,10 +89,12 @@ static void transparency() {
 	look(glm::vec3(0, 2, 9), glm::vec3(0, 0, 0));
 }
 
+static std::vector<OBDLight*> sceneLights;
+
 static void lights() {
-	light(OBDColor(1, 0.2, 0.2, 1), 1, glm::vec3(5, 0, 0));
-	light(OBDColor(0.2, 1, 0.2, 1), 1, glm::vec3(-5, 0, 0));
-	light(OBDColor(0.2, 0.2, 1, 1), 1, glm::vec3(0, 5, 0));
+	sceneLights.push_back(light(OBDColor(1, 0.2, 0.2, 1), 1, glm::vec3(5, 0, 0)));
+	sceneLights.push_back(light(OBDColor(0.2, 1, 0.2, 1), 1, glm::vec3(-5, 0, 0)));
+	sceneLights.push_back(light(OBDColor(0.2, 0.2, 1, 1), 1, glm::vec3(0, 5, 0)));
 	object("data/cube.obj", glm::vec3(0, 0, 0), glm::vec3(20, 30, 0), glm::vec3(2));
 	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
 }
@@ -195,6 +197,24 @@ static void checkOptimizations(bool transparent) {
 	}
 }
 
+// The result cannot depend on the order of the lights, and without them everything is black
+static void checkLights() {
+	glm::vec3 positions[] = {glm::vec3(5, 0, 0), glm::vec3(-5, 0, 0), glm::vec3(0, 5, 0)};
+	OBDColor colors[] = {OBDColor(1, 0.2, 0.2, 1), OBDColor(0.2, 1, 0.2, 1), OBDColor(0.2, 0.2, 1, 1)};
+	Pixels first;
+	int order[] = {0, 1, 2};
+	do {
+		std::vector<OBDLight*> all;
+		for (int i : order) all.push_back(light(colors[i], 1, positions[i]));
+		Pixels p = draw();
+		if (first.empty()) first = p;
+		CHECK(compare(first, p, 1) == 0);
+		for (OBDLight *l : all) delete l;
+	} while (std::next_permutation(order, order + 3));
+	Pixels dark = draw();
+	CHECK(compare(first, dark, 1) > 0 && compare(dark, Pixels(W * H * 3, 0), 0) == 0);
+}
+
 int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
@@ -227,6 +247,12 @@ int main(int argc, char **argv) {
 	// and TCache::generateAllIDs binds uniform blocks that some shaders do not have
 	while (glGetError() != GL_NO_ERROR);
 	Pixels p = draw();
+
+	if (name == "lights") {
+		for (OBDLight *l : sceneLights) delete l;
+		checkLights();
+		light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	}
 
 	std::string path = "reference/" + name + ".tga";
 	if (argc > 2 && std::string(argv[2]) == "--update") {

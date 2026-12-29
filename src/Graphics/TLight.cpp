@@ -1,6 +1,7 @@
 #include "TLight.h"
 
 TLight::TLight(OBDColor c, f32 i, f32 am, f32 at) : TEntity() {
+    components = glslLight();
     setType(OBDEnums::LightTypes::LIGHT_POINT); //ToDo: varios tipos?
 
     setColor(c, i);

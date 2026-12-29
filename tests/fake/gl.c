@@ -18,6 +18,7 @@ int gl_material_binds, gl_instancing, gl_objects;
 struct gl_draw gl_log[4096];
 
 static unsigned program, vao;
+static int light_amounts[MAX_NAMES]; // By program
 static float camera[3], constant_model[16];
 #define ARRAY_BUFFER 0x8892
 #define INSTANCE_LOCATION 3
@@ -124,7 +125,7 @@ unsigned glGetUniformBlockIndex(unsigned program, const char *name) { return 0; 
 void glUniform3fv(int location, int n, const float *v) { gl_calls++; memcpy(camera, v, sizeof(camera)); }
 void glUniform1i(int location, int v) {
 	gl_calls++;
-	if (location == LIGHT_AMOUNT_LOCATION) gl_light_amount = v;
+	if (location == LIGHT_AMOUNT_LOCATION) gl_light_amount = light_amounts[program] = v;
 }
 
 // Textures
@@ -144,7 +145,7 @@ void glGenerateMipmap(unsigned target) { gl_mipmaps_after_upload = 1; }
 void glBindVertexArray(unsigned v) { gl_calls++; vao = v; }
 void glUseProgram(unsigned p) { gl_calls++; program = p; }
 void glDrawElements(void) {
-	struct gl_draw d = {program, vao, gl_light_amount};
+	struct gl_draw d = {program, vao, light_amounts[program]};
 	memcpy(d.camera, camera, sizeof(camera));
 	// The diffuse color is the second vec4 of the material
 	if (buffers[bindings[2]].size >= 32) memcpy(d.diffuse, (char*) buffers[bindings[2]].data + 16, 16);

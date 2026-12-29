@@ -11,13 +11,14 @@ extern int gl_draws;            // Draw calls
 extern int gl_calls;            // Calls made while drawing: state changes, uploads and draws
 extern int gl_uploads;          // glBufferSubData
 extern int gl_errors;           // Deleted objects that did not exist, uploads out of bounds
-extern int gl_light_amount;     // Last value of the uniform lightAmount
+extern int gl_light_amount;     // Last value of the uniform lightAmount, in any program
 
 extern int gl_tex_uploads, gl_tex_format, gl_tex_internal, gl_unpack, gl_swizzle[4];
 extern int gl_mipmaps_after_upload;
 
 // State of each draw call
-struct gl_draw { unsigned program, vao; int lights; float diffuse[4], camera[3], model[16]; };
+struct gl_draw { unsigned program, vao; int lights; // Of its program
+	 float diffuse[4], camera[3], model[16]; };
 extern struct gl_draw gl_log[4096];
 extern int gl_material_binds;
 extern int gl_instancing;       // Whether the new programs have the attribute instanceModel

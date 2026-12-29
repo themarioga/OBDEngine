@@ -132,15 +132,20 @@ void TCache::addLight(const glslLight &l) {
 	lightsPending = true;
 }
 
+void TCache::sendLightAmount() {
+	GLint id = (GLint) getID(OBDEnums::OpenGLIDs::LIGHT_AMOUNT);
+	if (id != -1) glUniform1i(id, std::min((i32) lights->size(), (i32) MAX_LIGHTS));
+}
+
 void TCache::uploadLights() {
 	if (!lightsPending) return;
 	lightsPending = false;
 
 	// The buffer has room for MAX_LIGHTS: the rest are ignored
 	i32 lightNumber = std::min((i32) lights->size(), (i32) MAX_LIGHTS);
+	sendLightAmount();
 	if (lightNumber == 0) return;
 
-	glUniform1i(getID(OBDEnums::OpenGLIDs::LIGHT_AMOUNT), lightNumber);
 	glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
 	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslLight) * lightNumber, lights->data());
 	glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightsID);
@@ -161,9 +166,12 @@ void TCache::enterShader(GLuint programID) {
 	// Each program has its own locations. The ones of a program not created with OBDShaderProgram are
 	// unknown, so it has to share them with the current one
 	std::map<GLuint, std::vector<GLuint>>::iterator it = programs.find(programID);
-	if (it != programs.end()) parameterIDs = it->second;
+	bool known = it != programs.end();
+	if (known) parameterIDs = it->second;
 	setID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID, programID);
 	glUseProgram(programID);
+	// The buffer of lights is shared, but each program has its own amount
+	if (known) sendLightAmount();
 }
 
 void TCache::leaveShader() {
@@ -171,7 +179,11 @@ void TCache::leaveShader() {
 	parameterIDs = outerIDs.back();
 	outerIDs.pop_back();
 	GLuint outer = getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
-	if (outer != inner) glUseProgram(outer);
+	if (outer != inner) {
+		glUseProgram(outer);
+		// There may be new lights since it was left
+		sendLightAmount();
+	}
 }
 
 void TCache::setMinInstances(i32 n) {
@@ -188,6 +200,8 @@ bool TCache::getMeshSorting() {
 
 void TCache::beginFrame() {
 	drawingFrame = true;
+	// Even if there are no lights: the program still has the amount of the previous frame
+	lightsPending = true;
 }
 
 void TCache::endFrame() {

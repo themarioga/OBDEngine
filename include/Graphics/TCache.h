@@ -234,6 +234,11 @@ class TCache {
 		 */
 		glm::vec2 getScreenSize();
     private:
+        /**
+         * @brief Tell the current program how many lights there are in the buffer.
+         * 
+         */
+        void sendLightAmount();
         
         std::stack<glm::mat4> matrixStack;
 
