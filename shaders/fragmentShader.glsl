@@ -11,6 +11,8 @@ struct myLight {
 	float attenuationCoeficient;
 
 	int type;
+
+	float innerCosine;
 };
 
 struct myMaterial {
@@ -41,6 +43,7 @@ layout(location = 0) out vec4 FragColor;
 // Buffers
 layout (std140) uniform LightBuffer {
     myLight lights[MAX_LIGHTS];
+    vec4 spots[MAX_LIGHTS]; // Direccion de cada foco y coseno de su angulo
 };
 
 layout (std140) uniform MaterialBuffer {
@@ -62,7 +65,7 @@ uniform sampler2D textureSpecular;
 uniform sampler2D textureAlpha;
 
 // FUNCION QUE CALCULA EL MODELO DE REFLEXION DE PHONG
-vec3 Phong(myLight light, vec3 surfaceColor, vec3 specularColor) {
+vec3 Phong(myLight light, vec4 spot, vec3 surfaceColor, vec3 specularColor) {
     vec3 Ambient;
     vec3 Diffuse;
     vec3 Specular;
@@ -100,6 +103,7 @@ vec3 Phong(myLight light, vec3 surfaceColor, vec3 specularColor) {
 
 	float attenuation = 1.0 / (1.0 + light.attenuationCoeficient * pow(d, 2)); //Attenuation
 	if (light.type == 1) attenuation = 1.0; // Una luz direccional no tiene distancia
+	if (light.type == 2) attenuation *= smoothstep(spot.w, light.innerCosine, dot(-surfaceToLight, spot.xyz)); // Foco
     return Ambient + (Diffuse + Specular) * attenuation;  
 } 
 
@@ -131,7 +135,7 @@ void main(){
     // Output color = addition of all the colors of the texture at the specified UV
     vec4 finalColor = vec4(0,0,0,0);
     for (int i = 0; i < lightAmount; i++){
-        finalColor.rgb = finalColor.rgb + Phong(lights[i], surfaceColor.rgb, specularColor.rgb);
+        finalColor.rgb = finalColor.rgb + Phong(lights[i], spots[i], surfaceColor.rgb, specularColor.rgb);
     }
 
 	if (tex.haveAlphaTexture == 1){

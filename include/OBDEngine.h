@@ -47,7 +47,8 @@ class OBDEngine {
         void Init(i32 screenWidth, i32 screenHeight);
 
         /**
-         * @brief 
+         * @brief Free everything that belongs to the engine, as its destructor does. Call it if the OpenGL context is
+         * going to be destroyed before the engine. Afterwards the engine can only be deleted
          * 
          */
         void End();
@@ -261,14 +262,16 @@ class OBDEngine {
         void loadAnimationTexturesFromMTL(OBDAnimation *, ResourceMTL *m, bool = true);
 
         /**
-         * @brief add a camera to the register of cameras
+         * @brief use a camera that was not created with createCamera for the whole scene, wherever it was, and
+         * adapt it to the window. It still belongs to the caller
          * 
          * @param rec camera to register
          */
         void registerCamera(OBDCamera* rec);
 
         /**
-         * @brief add a light to the register of lights
+         * @brief make a light that was not created with createLight reach the whole scene: in any other node it only
+         * reaches what is drawn after it. It still belongs to the caller
          * 
          * @param lightNode 
          */
@@ -388,9 +391,6 @@ class OBDEngine {
         OBDSceneNode *defaultSceneNode;
 
         // Registers
-        std::vector<OBDCamera*> cameras;
-        std::vector<OBDLight*> lights;
-
         std::map<std::string, OBDShaderProgram*> shaderPrograms;
 
         // Programs created by the engine, which owns them even if their name was already registered

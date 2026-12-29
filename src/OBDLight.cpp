@@ -58,3 +58,19 @@ void OBDLight::setType(i32 t) {
     TLight* l = (TLight*) lightNode -> getEntity();
     l -> setType((OBDEnums::LightTypes)t);
 }
+
+void OBDLight::setDirection(glm::vec3 direction) {
+    getLightEntity() -> setDirection(direction);
+}
+
+glm::vec3 OBDLight::getDirection() {
+    return getLightEntity() -> getDirection();
+}
+
+void OBDLight::setAngle(f32 angle) {
+    setAngle(angle, 0.8f * angle);
+}
+
+void OBDLight::setAngle(f32 angle, f32 inner) {
+    getLightEntity() -> setAngle(angle, inner);
+}

@@ -26,7 +26,7 @@ class OBDVideo {
 		~OBDVideo();
 
 		/**
-		 * @brief Play the video
+		 * @brief Play it from where it is, at its own speed whatever the frames per second of the application are
 		 * 
 		 */
 		void play();

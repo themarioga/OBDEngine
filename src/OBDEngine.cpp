@@ -17,29 +17,7 @@ OBDEngine::OBDEngine() {
 }
 
 OBDEngine::~OBDEngine() {
-    // Cameras, lights and the rest of created objects belong to the caller
-    cameras.clear();
-    lights.clear();
-
-    delete clSceneNode;
-    delete defaultSceneNode;
-
-    for (std::vector<TNode*>::iterator it = shaderNodes.begin(); it != shaderNodes.end(); ++it) {
-        delete *it;
-    }
-    shaderNodes.clear();
-
-    delete rootNode;
-
-    // Programs added with registerShaderProgram belong to the caller
-    shaderPrograms.clear();
-    for (std::vector<OBDShaderProgram*>::iterator it = ownedPrograms.begin(); it != ownedPrograms.end(); ++it) {
-        delete *it;
-    }
-    ownedPrograms.clear();
-
-    // Whatever outlives the engine can only be deleted: its resources are gone
-    delete OBDManager;
+    End();
 }
 
 void OBDEngine::Init(i32 sW, i32 sH) {
@@ -78,9 +56,37 @@ void OBDEngine::Init(i32 sW, i32 sH) {
 }
 
 void OBDEngine::End() {
+    if (rootNode == nullptr) return;
+
+    // Cameras, lights and the rest of created objects belong to the caller
+    delete clSceneNode;
+    delete defaultSceneNode;
+
+    for (std::vector<TNode*>::iterator it = shaderNodes.begin(); it != shaderNodes.end(); ++it) {
+        delete *it;
+    }
+    shaderNodes.clear();
+
+    delete rootNode;
+    rootNode = nullptr;
+    clSceneNode = defaultSceneNode = nullptr;
+
+    // Programs added with registerShaderProgram belong to the caller
+    shaderPrograms.clear();
+    for (std::vector<OBDShaderProgram*>::iterator it = ownedPrograms.begin(); it != ownedPrograms.end(); ++it) {
+        delete *it;
+    }
+    ownedPrograms.clear();
+
+    // Whatever outlives the engine can only be deleted: its resources are gone
+    pendingTextures.clear();
+    delete OBDManager;
+    OBDManager = nullptr;
 }
 
 void OBDEngine::draw() {
+    if (rootNode == nullptr) return;
+
     glUseProgram(TEntity::cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID));
 
     // Clear the screen
@@ -105,14 +111,12 @@ void OBDEngine::InitVideoSystem(){
 
 OBDLight* OBDEngine::createLight(OBDColor color, f32 intensity, f32 ambient, f32 attenuation) {
     OBDLight* lightNode = new OBDLight(clSceneNode, color, intensity, ambient, attenuation);
-    lights.push_back(lightNode);
     return lightNode;
 }
 
 OBDCamera* OBDEngine::createCamera(f32 far, f32 fov) {
     OBDCamera* cameraNode = new OBDCamera(clSceneNode, windowWidth, windowHeight, far, fov);
     cameraNode->getCameraEntity()->followWindow();
-    cameras.push_back(cameraNode);
     return cameraNode;
 }
 
@@ -291,11 +295,12 @@ void OBDEngine::setLoadedTextures() {
 }
 
 void OBDEngine::registerLight(OBDLight* lightNode) {
-    lights.push_back(lightNode);
+    if (lightNode->getFirstNode()->getParent() != clSceneNode->getLastNode()) clSceneNode->addChild(lightNode->getFirstNode());
 }
 
 void OBDEngine::registerCamera(OBDCamera* cameraNode) {
-    cameras.push_back(cameraNode);
+    if (cameraNode->getFirstNode()->getParent() != clSceneNode->getLastNode()) clSceneNode->addChild(cameraNode->getFirstNode());
+    cameraNode->getCameraEntity()->followWindow();
 }
 
 void OBDEngine::registerShaderProgram(std::string programName, OBDShaderProgram *r) {

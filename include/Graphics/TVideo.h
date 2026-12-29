@@ -47,13 +47,25 @@ class TVideo : public TEntity {
 
 		bool seekFrame(int s_frame);
 	private:
+		// Shows the frame that belongs to the current time
+		void advance();
+		// Decodes the next frame, which waits in pFrame until its time. False if there are no more
 		bool readFrame();
 		// Uploads the decoded frame to the texture
 		void uploadFrame();
-		int decode(AVCodecContext *avctx, AVFrame *frame, int *got_frame, AVPacket *pkt);
 
 		bool play;
 		bool loop;
+
+		// Whether there is a decoded frame that has not been shown
+		bool waiting;
+		// The next frame is due now, whatever its time
+		bool synchronize;
+		// In seconds: when the video started, or would have, and the time of the last frame inside it
+		double start, frameTime;
+		// When the video starts again
+		double restart;
+		double timeBase, frameDuration;
 
 		VideoData *data;
 

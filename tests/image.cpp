@@ -148,6 +148,21 @@ static void particles() {
 	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
 }
 
+// A floor with a wide and soft spot, a narrow and hard one that is not vertical, and one that looks away
+static void spots() {
+	object("data/cube.obj", glm::vec3(0, -1, 0), glm::vec3(0), glm::vec3(8, 0.5, 6));
+	object("data/cube.obj", glm::vec3(-2, 0.5, 0), glm::vec3(0, 30, 0));
+	OBDLight *wide = light(OBDColor(1, 1, 1, 1), 1, glm::vec3(-2, 6, 0));
+	wide->setAngle(35, 10);
+	OBDLight *narrow = light(OBDColor(1, 0.8, 0.2, 1), 1, glm::vec3(6, 5, 0));
+	narrow->setDirection(glm::vec3(-3, -5, 1));
+	narrow->setAngle(12, 12);
+	OBDLight *away = light(OBDColor(0, 0, 1, 1), 1, glm::vec3(0, 4, 4));
+	away->setDirection(glm::vec3(0, 1, 0));
+	for (OBDLight *l : {wide, narrow, away}) l->setType(OBDEnums::LIGHT_SPOT);
+	look(glm::vec3(0, 8, 11), glm::vec3(0, 0, 0));
+}
+
 // Many copies around the camera, most of them out of sight, and every material of a group
 static void crowd() {
 	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 20, 0));
@@ -233,7 +248,7 @@ static void checkLights() {
 int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
-		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles},
+		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles}, {"spots", spots},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];

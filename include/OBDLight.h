@@ -98,6 +98,30 @@ class OBDLight {
          * @param newType 
          */
         void setType(i32 t);
+
+        /**
+         * @brief Set where a spot (LIGHT_SPOT) shines from its position. Initially, downwards
+         * 
+         * @param direction 
+         */
+        void setDirection(glm::vec3 direction);
+
+        glm::vec3 getDirection();
+
+        /**
+         * @brief Set how wide the cone of a spot is, in degrees from its center. Initially, 30
+         * 
+         * @param angle where the light ends
+         */
+        void setAngle(f32 angle);
+
+        /**
+         * @brief The same, with a softer or harder edge
+         * 
+         * @param angle where the light ends
+         * @param inner where it starts to fade
+         */
+        void setAngle(f32 angle, f32 inner);
     private:
         TNode* lightNode;
 };

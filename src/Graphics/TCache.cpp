@@ -56,7 +56,7 @@ std::vector<GLuint> TCache::generateAllIDs(GLuint programID) {
 	if (lightsUsers == 0) {
 		glGenBuffers(1, &lightsID);
 		glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
-		glBufferData(GL_UNIFORM_BUFFER, sizeof(glslLight) * MAX_LIGHTS, 0, GL_DYNAMIC_DRAW);
+		glBufferData(GL_UNIFORM_BUFFER, (sizeof(glslLight) + sizeof(glm::vec4)) * MAX_LIGHTS, 0, GL_DYNAMIC_DRAW);
 		glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	}
 	lightsUsers++;
@@ -127,8 +127,9 @@ std::vector<glslLight> *TCache::getLights() {
     return lights;
 }
 
-void TCache::addLight(const glslLight &l) {
+void TCache::addLight(const glslLight &l, const glm::vec4 &spot) {
 	lights->push_back(l);
+	spots.push_back(spot);
 	lightsPending = true;
 }
 
@@ -148,6 +149,11 @@ void TCache::uploadLights() {
 
 	glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
 	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslLight) * lightNumber, lights->data());
+	for (i32 i = 0; i < lightNumber; i++) {
+		if (lights->at(i).type != OBDEnums::LightTypes::LIGHT_SPOT) continue;
+		glBufferSubData(GL_UNIFORM_BUFFER, sizeof(glslLight) * MAX_LIGHTS, sizeof(glm::vec4) * lightNumber, spots.data());
+		break;
+	}
 	glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightsID);
 }
 
@@ -208,6 +214,7 @@ void TCache::endFrame() {
 	flushMeshes();
 	drawingFrame = false;
 	lights->clear();
+	spots.clear();
 }
 
 bool TCache::canQueue() {

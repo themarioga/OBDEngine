@@ -58,8 +58,9 @@ struct glslLight {
 	
     i32 type;
 
-	// std140 rounds the size of each element of an array up to a multiple of 16 bytes
-	f32 padding;
+	// Cosine of the angle until which a spot has all its light. It also completes the 16 bytes
+	// that std140 rounds the size of each element of an array up to
+	f32 innerCosine;
 };
 static_assert(sizeof(glslLight) == 48, "glslLight must match the array of LightBuffer");
 
@@ -120,7 +121,6 @@ struct VideoData{
 	AVFrame			*pFrame;
 	AVFrame			*pFrameRGB;
 	AVPacket		*packet;
-	int				frameFinished;
 	int				numBytes;
 	uint8_t			*buffer;
 	struct SwsContext *sws_ctx;

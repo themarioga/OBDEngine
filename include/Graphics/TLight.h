@@ -77,9 +77,22 @@ class TLight : public TEntity {
          * @param newType new type for the light.
          */
         void setType(OBDEnums::LightTypes newType);
+
+        /**
+         * @brief Only for the spots. See OBDLight
+         * 
+         */
+        void setDirection(glm::vec3);
+
+        glm::vec3 getDirection();
+
+        void setAngle(f32 angle, f32 inner);
     private:
         // Struct containing all light data.
         glslLight components;
+
+        // Direction and cosine of the angle
+        glm::vec4 spot;
 
         bool active;
 };

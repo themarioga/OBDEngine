@@ -12,6 +12,7 @@
 #include "fake/gl.h"
 
 extern bool ffmpeg_no_decoder;
+extern int ffmpeg_frames, ffmpeg_shown, ffmpeg_conversions;
 
 #define VERTEX "data/vertex.glsl"
 #define FRAGMENT "data/fragment.glsl"
@@ -1255,6 +1256,169 @@ static void windowSize() {
 	s.end();
 }
 
+// The fake video has 100 frames per second
+static void videoSpeed() {
+	typedef std::chrono::steady_clock Clock;
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDShaderProgram *program = s.engine->getRegisteredShaderProgram("default");
+	auto wait = [](int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); };
+	auto elapsed = [](Clock::time_point since) { return std::chrono::duration<double>(Clock::now() - since).count(); };
+
+	// Faster and slower than the video
+	for (int pause : {1, 35}) {
+		OBDVideo *v = s.engine->createVideo(n, program, "video");
+		ffmpeg_shown = -1;
+		s.draw();
+		CHECK(ffmpeg_shown == -1); // Paused
+		v->play();
+		Clock::time_point before = Clock::now();
+		s.draw();
+		Clock::time_point after = Clock::now();
+		CHECK(ffmpeg_shown == 0);
+		ffmpeg_conversions = 0;
+		int draws = 0;
+		while (elapsed(before) < 0.4) {
+			wait(pause);
+			double least = elapsed(after);
+			s.draw();
+			draws++;
+			CHECK(ffmpeg_shown >= 100 * least - 1.01 && ffmpeg_shown <= 100 * elapsed(before) + 0.01);
+		}
+		CHECK(ffmpeg_conversions <= std::min(draws, ffmpeg_shown));
+
+		// The time of the pause does not count
+		v->pause();
+		int shown = ffmpeg_shown;
+		wait(100);
+		s.draw();
+		CHECK(ffmpeg_shown == shown);
+		v->play();
+		s.draw();
+		CHECK(ffmpeg_shown == shown + 1);
+		// Neither does a long time without drawing
+		wait(700);
+		s.draw();
+		CHECK(ffmpeg_shown == shown + 2);
+
+		// Applications that used to play it only in the draws where a frame was due
+		for (int i = 3; i < 8; i++) {
+			v->pause();
+			s.draw();
+			v->play();
+			s.draw();
+			CHECK(ffmpeg_shown == shown + i);
+		}
+		delete v;
+	}
+
+	// Until its last frame, and again
+	ffmpeg_frames = 10;
+	OBDVideo *v = s.engine->createVideo(n, program, "video");
+	v->play();
+	for (int i = 0; i < 33; i++) { s.draw(); wait(5); }
+	CHECK(ffmpeg_shown == 9);
+	v->setLoop(true);
+	s.draw();
+	CHECK(ffmpeg_shown == 0);
+	Clock::time_point before = Clock::now();
+	int restarts = 0, previous = 0;
+	while (elapsed(before) < 0.45) {
+		wait(2);
+		s.draw();
+		restarts += ffmpeg_shown < previous;
+		previous = ffmpeg_shown;
+	}
+	CHECK(restarts == 4 || restarts == 5);
+	delete v;
+	ffmpeg_frames = 0;
+	v = s.engine->createVideo(n, program, "video");
+	v->setLoop(true);
+	v->play();
+	s.draw();
+	delete v;
+	delete n;
+	s.end();
+}
+
+static void spots() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
+	OBDLight *l = s.engine->createLight(OBDColor(1, 1, 1, 1), 1, 1, 1);
+	s.draw();
+	s.draw();
+	CHECK(gl_uploads == 1); // Nothing more if there are none
+	l->setType(OBDEnums::LIGHT_SPOT);
+	l->setDirection(glm::vec3(0, 0, 5));
+	l->setDirection(glm::vec3(0));
+	CHECK(l->getDirection() == glm::vec3(0, 0, 1));
+	l->setAngle(60);
+	s.draw();
+	long size;
+	const glslLight *lights = (const glslLight*) gl_uniform_buffer(1, &size);
+	const glm::vec4 *spots = (const glm::vec4*) (lights + MAX_LIGHTS);
+	CHECK(size == MAX_LIGHTS * 64 && !gl_errors);
+	CHECK(glm::distance(spots[1], glm::vec4(0, 0, 1, 0.5)) < 1e-5 && std::abs(lights[1].innerCosine - std::cos(glm::radians(48.0f))) < 1e-5);
+	l->setAngle(60, 60);
+	s.draw();
+	lights = (const glslLight*) gl_uniform_buffer(1, &size);
+	CHECK(lights[1].innerCosine > 0.5);
+	delete l;
+	delete o;
+	s.end();
+}
+
+// Cameras and lights that the application creates by itself, in the last node
+static void registered() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(7, "data/m.obj", true);
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDLight *l = new OBDLight(n, OBDColor(1, 1, 1, 1), 1, 1, 1);
+	OBDCamera *c = new OBDCamera(n, 7, 7, 1000, 45);
+	c->setCameraPosition(glm::vec3(1, 2, 3));
+	s.engine->setMeshSorting(false);
+	s.engine->setFrustumCulling(false);
+	s.draw();
+	CHECK(gl_log[0].lights == 1 && gl_log[0].camera[0] == 5);
+	s.engine->registerLight(l);
+	s.engine->registerCamera(c);
+	s.draw();
+	CHECK(gl_log[0].lights == 2 && gl_log[0].camera[0] == 1);
+	// Again, or the ones of the engine: nothing changes
+	s.engine->registerLight(s.light);
+	s.engine->registerCamera(s.camera);
+	s.draw();
+	CHECK(gl_log[0].lights == 2 && gl_log[0].camera[0] == 1);
+	s.engine->setWindowSize(200, 100);
+	s.draw();
+	CHECK(std::abs((*TEntity::cache.getProjectionMatrix())[1][1] / (*TEntity::cache.getProjectionMatrix())[0][0] - 2) < 1e-4);
+	s.engine->setMeshSorting(true);
+	s.engine->setFrustumCulling(true);
+	delete n;
+	delete l;
+	delete c;
+	delete o;
+	s.end();
+}
+
+// Nothing is left in OpenGL after End, before deleting the engine
+static void end() {
+	Scene s;
+	OBDSceneNode *own = s.engine->createShaderedSceneNode("own", VERTEX, FRAGMENT);
+	OBDObject *o = s.engine->createObject(own, 1, "data/cube.obj", true), *late = s.engine->createObject(2, "data/m.obj", true);
+	s.draw();
+	delete o;
+	delete own;
+	delete s.light;
+	delete s.camera;
+	delete late;
+	s.engine->End();
+	for (int kind = 0; kind < LIVE_KINDS; kind++) CHECK(gl_live(kind) == 0);
+	CHECK(s.draw() == 0);
+	s.engine->End();
+	delete s.engine;
+}
+
 static bool fails(std::function<void()> action) {
 	try { action(); } catch (OBDError &e) { return std::string(e.what()) != ""; }
 	return false;
@@ -1443,7 +1607,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

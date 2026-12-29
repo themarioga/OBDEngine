@@ -124,7 +124,7 @@ class TCache {
          * @brief Add a light to the current frame. It is not sent to the GPU until uploadLights.
          * 
          */
-        void addLight(const glslLight&);
+        void addLight(const glslLight &, const glm::vec4 &spot = glm::vec4(0));
 
         /**
          * @brief Send the lights to the current program, if any was added since the last call.
@@ -280,6 +280,9 @@ class TCache {
 		GLuint instancesID;
 		i32 minInstances;
         std::vector<glslLight> *lights;
+        // Direction of each spot and cosine of its angle. In the buffer they go after all the lights, so the
+        // shaders that do not know them still work
+        std::vector<glm::vec4> spots;
 };
 
 #endif

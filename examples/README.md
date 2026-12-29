@@ -16,7 +16,7 @@ Se ejecutan desde esta carpeta, porque las rutas de los datos son relativas. Se 
 | `01_hello` | El programa mínimo, paso a paso, y qué hay que borrar al terminar |
 | `02_transforms` | Mover, girar y escalar; grupos con nodos de escena; ocultar |
 | `03_materials` | Colores, brillo, las cuatro texturas (difusa, oclusión, especular y alfa) y materiales compartidos |
-| `04_lights` | Luces puntuales y direccionales, atenuación, encender y apagar |
+| `04_lights` | Luces puntuales, direccionales y focos, atenuación, encender y apagar |
 | `05_cameras` | Varias cámaras, perspectiva y paralela, campo de visión, cambio de tamaño de la ventana |
 | `06_animation` | Animaciones con un modelo por fotograma |
 | `07_terrain` | Terreno desde un mapa de alturas, altura en un punto y punto bajo el ratón |
