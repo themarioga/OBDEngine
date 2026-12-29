@@ -329,6 +329,49 @@ static void hierarchy() {
 	s.end();
 }
 
+static glm::mat4 entityMatrix(OBDEntity *e) {
+	glm::mat4 m(1);
+	for (TNode *n = e->getLastNode();; n = n->getParent()) {
+		m = ((TTransform*) n->getEntity())->getMatrix() * m;
+		if (n == e->getFirstNode()) return m;
+	}
+}
+
+// The questions about the terrain follow it, and the nodes above
+static void movedTerrain() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDTerrain *still = s.engine->createTerrain("data/wide.png", 1, 3, 1), *t = s.engine->createTerrain(n, "data/wide.png", 1, 3, 1);
+	auto world = [&](glm::vec3 p) { return glm::vec3(entityMatrix(n) * entityMatrix(t) * glm::vec4(p, 1)); };
+	auto check = [&](bool heights) {
+		for (int i = 0; i < 100; i++) {
+			f32 x = 1.3 + 0.37 * i, z = 1.2 + (i * 7 % 17);
+			glm::vec3 p(x, still->getY(x, z), z), q = world(p);
+			if (heights) CHECK(std::abs(t->getY(q.x, q.z) - q.y) < 0.02);
+			OBDLine line;
+			line.start = world(p + glm::vec3(0, 20, 0));
+			line.end = world(p - glm::vec3(0, 20, 0));
+			CHECK(glm::distance(t->getRayCollision(line), q) < 0.02);
+		}
+	};
+	check(true);
+	t->setPosition(glm::vec3(100, 5, -30));
+	check(true);
+	t->setScale(glm::vec3(2, 3, 2));
+	check(true);
+	n->setRotation(glm::vec3(0, 35, 0));
+	n->setPosition(glm::vec3(-7, 2, 4));
+	check(true);
+	// Tilted: what is above a point is not above it any more
+	n->setRotation(glm::vec3(20, 35, 10));
+	check(false);
+	CHECK(t->getY(5000, 5000) == 0);
+	delete t;
+	delete still;
+	delete n;
+	s.end();
+}
+
 // A camera without position or target looks towards -Z from the origin
 static void newCamera() {
 	Scene s;
@@ -1275,7 +1318,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> tests = {
 		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
-		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
+		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"movedTerrain", movedTerrain}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},

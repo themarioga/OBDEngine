@@ -116,16 +116,18 @@ static glm::vec3 closest(const std::vector<glm::vec3> &points, glm::vec3 start) 
 }
 
 f32 OBDTerrain::getY(f32 x, f32 z) {
+	// It, or any node above it, may have moved
+	const glm::mat4 world = getWorldMatrix(), inverse = glm::inverse(world);
 	OBDLine line;
-	line.start = inverse_model_matrix * glm::vec4(glm::vec3(x+EPSILON, -10000, z+EPSILON), 1); //ToDo: Revisar
-	line.end = inverse_model_matrix * glm::vec4(glm::vec3(x+EPSILON, 10000, z+EPSILON), 1); //ToDo: Revisar
+	line.start = inverse * glm::vec4(glm::vec3(x+EPSILON, -10000, z+EPSILON), 1); //ToDo: Revisar
+	line.end = inverse * glm::vec4(glm::vec3(x+EPSILON, 10000, z+EPSILON), 1); //ToDo: Revisar
 
 	glm::vec3 world_dir = glm::normalize(line.end - line.start);
 	std::vector<glm::vec3> res = octree->query(line.start, world_dir);
 
 	if (res.size() > 0) {
 		glm::vec4 r(closest(res, line.start), 1);
-		r = model_matrix * r;
+		r = world * r;
 		return r.y;
 	}
 
@@ -133,15 +135,16 @@ f32 OBDTerrain::getY(f32 x, f32 z) {
 }
 
 glm::vec3 OBDTerrain::getRayCollision(OBDLine line) {
-	line.start = inverse_model_matrix * glm::vec4(line.start, 1);
-	line.end = inverse_model_matrix * glm::vec4(line.end, 1);
+	const glm::mat4 world = getWorldMatrix(), inverse = glm::inverse(world);
+	line.start = inverse * glm::vec4(line.start, 1);
+	line.end = inverse * glm::vec4(line.end, 1);
 
 	glm::vec3 world_dir = glm::normalize(line.end - line.start);
 	std::vector<glm::vec3> res = octree->query(line.start, world_dir);
 	
 	if (res.size() > 0) {
 		glm::vec4 r(closest(res, line.start), 1);
-		r = model_matrix * r;
+		r = world * r;
 		return r;
 	}
 

@@ -45,19 +45,19 @@ class OBDTerrain : public OBDEntity {
         void setTexture(OBDTexture*);
 
 		/**
-		 * @brief Get the Raycast Collision point
+		 * @brief Get the first point of the terrain, where it is now, that a line touches
 		 * 
-		 * @param line
-		 * @return glm::vec3 
+		 * @param line in coordinates of the world
+		 * @return glm::vec3 in coordinates of the world. (0, 0, 0) if it does not touch it
 		 */
 		glm::vec3 getRayCollision(OBDLine);
 
 		/**
-		 * @brief get the y component of a given point of the terrain
+		 * @brief get the height of the terrain, where it is now, in a point of the world
 		 * 
 		 * @param x 
 		 * @param z 
-		 * @return f32 y component
+		 * @return f32 y component. 0 if there is no terrain there
 		 */
 		f32 getY(f32 x, f32 z);
 

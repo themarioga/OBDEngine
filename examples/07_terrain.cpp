@@ -11,8 +11,7 @@ int main() {
 	// One vertex per pixel and unit, from (0, 0) to (width - 1, height - 1). The height of each one is
 	// (pixel from -1 to 1 + offset) * scale. The last value is the step between pixels:
 	// with 2, only one of every two is used.
-	// getY and getRayCollision expect the terrain at the origin; if you move it, call afterwards
-	// terrain->refreshModelMatrix(glm::mat4(1))
+	// It can be moved like any object: getY and getRayCollision use coordinates of the world
 	OBDTerrain *terrain = engine->createTerrain("data/height.png", 1, 6, 1);
 	terrain->setTexture(engine->createTexture(OBDEnums::TEXTURE_DIFFUSE, "data/ground.png"));
 	terrain->getTerrainMesh()->getMaterial()->setSpecularColor(OBDColor(0, 0, 0));
