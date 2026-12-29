@@ -8,6 +8,9 @@
 // Vector - STD Vector/Array Library
 #include <vector>
 
+// Unordered map - STD Hash Table Library
+#include <unordered_map>
+
 // Algorith - STD Operations
 #include <algorithm>
 
@@ -152,6 +155,26 @@ namespace NAMESPACE
 		return (a.Position == b.Position && a.Normal == b.Normal && a.TextureCoordinate == b.TextureCoordinate);
 	}
 
+	// Structure: VertexHash
+	//
+	// Description: Hash consistent with the operator== of Vertex:
+	//	std::hash gives the same value for 0.0 and -0.0
+	struct VertexHash
+	{
+		size_t operator()(const Vertex& v) const
+		{
+			const float values[] = {
+				v.Position.X, v.Position.Y, v.Position.Z,
+				v.Normal.X, v.Normal.Y, v.Normal.Z,
+				v.TextureCoordinate.X, v.TextureCoordinate.Y
+			};
+			size_t h = 0;
+			for (float value : values)
+				h ^= std::hash<float>()(value) + 0x9e3779b9 + (h << 6) + (h >> 2);
+			return h;
+		}
+	};
+
 	struct Material
 	{
 		Material()
@@ -205,7 +228,7 @@ namespace NAMESPACE
 
 		}
 		// Variable Set Constructor
-		Mesh(std::vector<Vertex>& _Vertices, std::vector<unsigned short>& _Indices)
+		Mesh(std::vector<Vertex>& _Vertices, std::vector<unsigned int>& _Indices)
 		{
 			Vertices = _Vertices;
 			Indices = _Indices;
@@ -215,7 +238,7 @@ namespace NAMESPACE
 		// Vertex List
 		std::vector<Vertex> Vertices;
 		// Index List
-		std::vector<unsigned short> Indices;
+		std::vector<unsigned int> Indices;
 
 		// Material
 		Material MeshMaterial;
@@ -424,7 +447,9 @@ namespace NAMESPACE
 			std::vector<Vector3> Normals;
 
 			std::vector<Vertex> Vertices;
-			std::vector<unsigned short> Indices;
+			std::vector<unsigned int> Indices;
+			// Position in Vertices of each different vertex
+			std::unordered_map<Vertex, unsigned int, VertexHash> VertexIndices;
 
 			std::vector<std::string> MeshMatNames;
 
@@ -441,6 +466,8 @@ namespace NAMESPACE
 			std::string curline;
 			while (std::getline(file, curline))
 			{
+				const std::string token = algorithm::firstToken(curline);
+
 				#ifdef OBJL_CONSOLE_OUTPUT
 				if ((outputIndicator = ((outputIndicator + 1) % outputEveryNth)) == 1)
 				{
@@ -458,13 +485,13 @@ namespace NAMESPACE
 				#endif
 
 				// Generate a Mesh Object or Prepare for an object to be created
-				if (algorithm::firstToken(curline) == "o" || algorithm::firstToken(curline) == "g" || curline[0] == 'g')
+				if (token == "o" || token == "g" || curline[0] == 'g')
 				{
 					if (!listening)
 					{
 						listening = true;
 
-						if (algorithm::firstToken(curline) == "o" || algorithm::firstToken(curline) == "g")
+						if (token == "o" || token == "g")
 						{
 							meshname = algorithm::tail(curline);
 						}
@@ -488,6 +515,7 @@ namespace NAMESPACE
 
 							// Cleanup
 							Vertices.clear();
+							VertexIndices.clear();
 							Indices.clear();
 							meshname.clear();
 
@@ -495,7 +523,7 @@ namespace NAMESPACE
 						}
 						else
 						{
-							if (algorithm::firstToken(curline) == "o" || algorithm::firstToken(curline) == "g")
+							if (token == "o" || token == "g")
 							{
 								meshname = algorithm::tail(curline);
 							}
@@ -511,7 +539,7 @@ namespace NAMESPACE
 					#endif
 				}
 				// Generate a Vertex Position
-				if (algorithm::firstToken(curline) == "v")
+				if (token == "v")
 				{
 					std::vector<std::string> spos;
 					Vector3 vpos;
@@ -524,7 +552,7 @@ namespace NAMESPACE
 					Positions.push_back(vpos);
 				}
 				// Generate a Vertex Texture Coordinate
-				if (algorithm::firstToken(curline) == "vt")
+				if (token == "vt")
 				{
 					std::vector<std::string> stex;
 					Vector2 vtex;
@@ -536,7 +564,7 @@ namespace NAMESPACE
 					TCoords.push_back(vtex);
 				}
 				// Generate a Vertex Normal;
-				if (algorithm::firstToken(curline) == "vn")
+				if (token == "vn")
 				{
 					std::vector<std::string> snor;
 					Vector3 vnor;
@@ -549,9 +577,9 @@ namespace NAMESPACE
 					Normals.push_back(vnor);
 				}
 				// Generate a Face (vertices & indices)
-				if (algorithm::firstToken(curline) == "f")
+				if (token == "f")
 				{
-					std::vector<unsigned short> iIndices;
+					std::vector<unsigned int> iIndices;
 					std::vector<Vertex> vVerts;
 
 					// Generate the vertices
@@ -570,7 +598,7 @@ namespace NAMESPACE
 						// Add Indices
 						for (int i = 0; i < int(iIndices.size()); i++)
 						{
-							unsigned short indnum = (unsigned short)((Vertices.size()) - vVerts.size()) + iIndices[i];
+							unsigned int indnum = (unsigned int)((Vertices.size()) - vVerts.size()) + iIndices[i];
 							Indices.push_back(indnum);
 						}
 					} 
@@ -578,19 +606,16 @@ namespace NAMESPACE
 					{
 						// Add Vertices
 						for (int i = 0; i < int(vVerts.size()); i++) {
-  							std::vector<Vertex>::iterator it;
-							if ((it = std::find(Vertices.begin(), Vertices.end(), vVerts[i])) == Vertices.end()){
+							// If it is already there, emplace returns the existing one
+							auto it = VertexIndices.emplace(vVerts[i], (unsigned int)Vertices.size());
+							if (it.second)
 								Vertices.push_back(vVerts[i]);
-								Indices.push_back(Vertices.size() - 1);
-							} else {
-								std::ptrdiff_t index = std::distance(Vertices.begin(), it);
-								Indices.push_back(index);
-							}
+							Indices.push_back(it.first->second);
 						}
 					}
 				}
 				// Get Mesh Material Name
-				if (algorithm::firstToken(curline) == "usemtl")
+				if (token == "usemtl")
 				{
 					MeshMatNames.push_back(algorithm::tail(curline));
 
@@ -615,6 +640,7 @@ namespace NAMESPACE
 
 						// Cleanup
 						Vertices.clear();
+						VertexIndices.clear();
 						Indices.clear();
 					}
 
@@ -623,7 +649,7 @@ namespace NAMESPACE
 					#endif
 				}
 				// Load Materials
-				if (algorithm::firstToken(curline) == "mtllib")
+				if (token == "mtllib")
 				{
 					// Generate LoadedMaterial
 
@@ -981,7 +1007,7 @@ namespace NAMESPACE
 
 		// Triangulate a list of vertices into a face by printing
 		//	inducies corresponding with triangles within it
-		void VertexTriangluation(std::vector<unsigned short>& oIndices,
+		void VertexTriangluation(std::vector<unsigned int>& oIndices,
 			const std::vector<Vertex>& iVerts)
 		{
 			// If there are 2 or less verts,

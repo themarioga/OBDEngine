@@ -9,3 +9,6 @@ multi | cube_2 | white | 4 vertices e13a0e58d9cf0a25 | 6 indices df9c258beaf17c2
 multi | cube_2 | pink | 4 vertices 74889d7695e34825 | 6 indices df9c258beaf17c27
 multi | cube | gray | 4 vertices 71fdb40e7974ed25 | 6 indices df9c258beaf17c27
 grid | grid |  | 10000 vertices be351c973da77744 | 58806 indices c939d610f1e0b851
+zeros | zeros |  | 4 vertices 8d8174c487bab1c5 | 6 indices 7cac7275067cef24
+grid of 62500 vertices: right
+grid of 90000 vertices: right

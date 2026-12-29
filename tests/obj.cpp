@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include <objloader/OBJ_Loader.h>
+#include "check.h"
 #include "grid.h"
 
 static uint64_t hash(const void *data, size_t size, uint64_t h) {
@@ -27,10 +28,32 @@ static void summary(const char *title, const char *path) {
 	}
 }
 
+// Every corner of every triangle has to be where the grid says
+static void checkGrid(int n) {
+	writeGrid("build/big.obj", n);
+	objl::Loader loader;
+	CHECK(loader.LoadFile("build/big.obj") && loader.LoadedMeshes.size() == 1);
+	remove("build/big.obj");
+	const objl::Mesh &m = loader.LoadedMeshes[0];
+	CHECK(m.Vertices.size() == (size_t) n * n && m.Indices.size() == (size_t) (n - 1) * (n - 1) * 6);
+	const int corners[6][2] = {{0, 0}, {0, 1}, {1, 0}, {1, 0}, {0, 1}, {1, 1}};
+	size_t i = 0;
+	for (int y = 0; y < n - 1; y++) for (int x = 0; x < n - 1; x++) for (auto &c : corners) {
+		const objl::Vector3 &p = m.Vertices.at(m.Indices[i++]).Position;
+		CHECK(p.X == x + c[0] && p.Z == y + c[1]);
+	}
+	printf("grid of %zu vertices: right\n", m.Vertices.size());
+}
+
 int main() {
+	START();
 	summary("m", "data/m.obj");
 	summary("cube", "data/cube.obj");
 	summary("multi", "data/multi.obj");
 	writeGrid("build/grid.obj", 100);
 	summary("grid", "build/grid.obj");
+	summary("zeros", "data/zeros.obj"); // 0 and -0 are the same vertex
+	checkGrid(250);
+	checkGrid(300); // More than 65536 vertices
+	PASS();
 }
