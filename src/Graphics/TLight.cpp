@@ -16,6 +16,8 @@ TLight::~TLight() {
 
 void TLight::beginDraw() {
     if (active) {
+        // The meshes visited before do not receive this light
+        cache.flushMeshes();
         // Uploaded all at once before they are needed: see TCache::uploadLights
         cache.addLight(components);
     }

@@ -303,6 +303,21 @@ class OBDEngine {
         bool getFrustumCulling();
 
         /**
+         * @brief Draw together the meshes with the same material, and the ones with an alpha texture
+         * after the opaque ones. Enabled by default. Disable it to draw them in the order of the tree,
+         * for example if the default shader makes meshes transparent without an alpha texture. It is
+         * shared by every engine.
+         * 
+         */
+        void setMeshSorting(bool);
+
+        /**
+         * @brief Whether the meshes with the same material are drawn together.
+         * 
+         */
+        bool getMeshSorting();
+
+        /**
          * @brief get the root of the tree
          * 
          * @return TNode* 

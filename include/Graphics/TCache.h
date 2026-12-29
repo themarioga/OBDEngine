@@ -4,6 +4,8 @@
 #include "../OBDTypes.h"
 #include "../OBDEnums.h"
 
+class TMesh;
+
 class TCache {
     public:
         /**
@@ -84,6 +86,13 @@ class TCache {
         glm::mat4 *getProjectionMatrix();
 
         /**
+         * @brief Get the product projection * view, updated by the setters of both matrices
+         * 
+         * @return const glm::mat4& 
+         */
+        const glm::mat4 &getViewProjectionMatrix();
+
+        /**
          * @brief Set the Camera Position
          * 
          * @param a 
@@ -155,6 +164,50 @@ class TCache {
         bool canCull();
 
         /**
+         * @brief Enable or disable grouping the meshes by material.
+         * 
+         */
+        void setMeshSorting(bool);
+
+        /**
+         * @brief Whether the meshes are grouped by material.
+         * 
+         */
+        bool getMeshSorting();
+
+        /**
+         * @brief From now on, and until endFrame, meshes can wait in the queue.
+         * 
+         */
+        void beginFrame();
+
+        /**
+         * @brief Draw the meshes that are still waiting and forget the lights.
+         * 
+         */
+        void endFrame();
+
+        /**
+         * @brief Whether a mesh can wait in the queue now, instead of being drawn when it is visited.
+         * 
+         */
+        bool canQueue();
+
+        /**
+         * @brief Leave a mesh waiting until flushMeshes.
+         * 
+         */
+        void queueMesh(TMesh*);
+
+        /**
+         * @brief Draw the meshes that are waiting: the opaque ones grouped by material, and then the
+         * transparent ones. Must be called before anything that changes how they look (camera, lights,
+         * program) and before drawing anything else.
+         * 
+         */
+        void flushMeshes();
+
+        /**
          * @brief Get the Matrix Stack object
          * 
          * @return std::stack<glm::mat4>& 
@@ -181,6 +234,7 @@ class TCache {
 
         glm::mat4 viewMatrix;
         glm::mat4 projectionMatrix;
+        glm::mat4 viewProjectionMatrix;
 		glm::vec3 cameraPosition;
 
 		glm::vec2 screenSize;
@@ -191,6 +245,15 @@ class TCache {
 
 		bool frustumCulling;
 		i32 shaderSwaps;
+
+		struct QueuedMesh {
+			uint64_t key;
+			u32 order;
+			TMesh *mesh;
+		};
+		std::vector<QueuedMesh> meshQueue;
+		bool meshSorting;
+		bool drawingFrame;
         std::vector<glslLight> *lights;
 };
 

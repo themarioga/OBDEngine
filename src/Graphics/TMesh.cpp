@@ -10,19 +10,23 @@ TMesh::TMesh(glslMesh *r, OBDMaterial *m) : TEntity() {
 
 	modelMatrix = glm::mat4(1.0f);
 
-	uploadedMaterial = *material->getGLSLMaterial();
-	uploadedTextures = *material->getGLSLActiveTextures();
+	values = *material->getGLSLMaterial();
+	textures = *material->getGLSLActiveTextures();
+	std::memset(textureIDs, 0, sizeof(textureIDs)); // Filled by the first refreshMaterial
+	materialPending = false;
+	texturesPending = false;
+	refreshSortKey();
 
 	// Material
 	glGenBuffers(1, &materialID);
 	glBindBuffer(GL_UNIFORM_BUFFER, materialID);
-	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslMaterial), &uploadedMaterial, GL_DYNAMIC_DRAW);
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslMaterial), &values, GL_DYNAMIC_DRAW);
 	glBindBufferBase(GL_UNIFORM_BUFFER, 2, materialID);
 
 	// Textures
 	glGenBuffers(1, &textureID);
 	glBindBuffer(GL_UNIFORM_BUFFER, textureID);
-	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslTexture), &uploadedTextures, GL_DYNAMIC_DRAW);
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslTexture), &textures, GL_DYNAMIC_DRAW);
 	glBindBufferBase(GL_UNIFORM_BUFFER, 3, textureID);
 }
 
@@ -36,94 +40,152 @@ void TMesh::beginDraw() {
 	// Lights visited since the last upload
 	cache.uploadLights();
 
-	// Fetch matrices
-	glm::mat4 pM = *cache.getProjectionMatrix();
-	glm::mat4 vM = *cache.getViewMatrix();
-	modelMatrix = cache.getMatrixStack().top();
-
 	// Multiply matrices 
-	glm::mat4 MV = vM * modelMatrix;
-	glm::mat4 MVP = pM * vM * modelMatrix;
+	modelMatrix = cache.getMatrixStack().top();
+	MV = *cache.getViewMatrix() * modelMatrix;
+	MVP = cache.getViewProjectionMatrix() * modelMatrix;
 
 	// Nothing to draw if the mesh is out of the view
 	if (cullable && mesh->hasBounds && cache.canCull() && isOutsideFrustum(MVP, mesh->aabbMin, mesh->aabbMax)) return;
 
-	// M, V and P are optional: only send the ones the program uses
-	GLint mID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MODEL);
-	GLint vID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_VIEW);
-	GLint pID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_PROJECTION);
-	if (mID != -1) glUniformMatrix4fv(mID, 1, GL_FALSE, &modelMatrix[0][0]);
-	if (vID != -1) glUniformMatrix4fv(vID, 1, GL_FALSE, &vM[0][0]);
-	if (pID != -1) glUniformMatrix4fv(pID, 1, GL_FALSE, &pM[0][0]);
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MV), 1, GL_FALSE, &MV[0][0]);
-	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MVP), 1, GL_FALSE, &MVP[0][0]);
+	refreshMaterial();
 
-	// Camera
-	glUniform3fv(cache.getID(OBDEnums::OpenGLIDs::CAMERA_POSITION), 1, &cache.getCameraPosition()[0]);
-
-	// Send material and textures, only if they changed since the last upload
-	uploadMaterial();
-	glBindBufferBase(GL_UNIFORM_BUFFER, 2, materialID);
-	glBindBufferBase(GL_UNIFORM_BUFFER, 3, textureID);
-
-	i32 loadedTextures = 0;
-	/*
-	* Send active textures if there are any.
-	* Those that do exist, identify them.
-	*/
-	if (material->getGLSLActiveTextures()->diffuseTexture == 1) {
-		glActiveTexture(GL_TEXTURE0 + loadedTextures);
-		glBindTexture(GL_TEXTURE_2D, material->getTexture(OBDEnums::TextureTypes::TEXTURE_DIFFUSE)->getTexture()->getTextureID());
-		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_DIFFUSE), loadedTextures);
-		loadedTextures++;
-	}
-
-	if (material->getGLSLActiveTextures()->oclusionsTexture == 1) {
-		glActiveTexture(GL_TEXTURE0 + loadedTextures);
-		glBindTexture(GL_TEXTURE_2D, material->getTexture(OBDEnums::TextureTypes::TEXTURE_OCLUSIONS)->getTexture()->getTextureID());
-		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_OCLUSIONS), loadedTextures);
-		loadedTextures++;
-	}
-
-	if (material->getGLSLActiveTextures()->specularTexture == 1) {
-		glActiveTexture(GL_TEXTURE0 + loadedTextures);
-		glBindTexture(GL_TEXTURE_2D, material->getTexture(OBDEnums::TextureTypes::TEXTURE_SPECULAR)->getTexture()->getTextureID());
-		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_SPECULAR), loadedTextures);
-		loadedTextures++;
-	}
-
-	if (material->getGLSLActiveTextures()->alphaTexture == 1) {
-		glActiveTexture(GL_TEXTURE0 + loadedTextures);
-		glBindTexture(GL_TEXTURE_2D, material->getTexture(OBDEnums::TextureTypes::TEXTURE_ALPHA)->getTexture()->getTextureID());
-		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_ALPHA), loadedTextures);
-		loadedTextures++;
-	}
-
-	// Draw the triangles.
-	glBindVertexArray(mesh->VAO);
-	glDrawElements(GL_TRIANGLES, mesh->num_indices, GL_UNSIGNED_INT, 0);
-	glBindVertexArray(0);
+	// Draw it later, next to the ones with the same material
+	if (cache.canQueue()) cache.queueMesh(this);
+	else draw(nullptr);
 }
 
 void TMesh::endDraw() {
 	// Textures stay bound: every entity binds the ones it samples before drawing
 }
 
-void TMesh::uploadMaterial() {
-	// Compared by value: the material can be edited or replaced at any time
-	const glslMaterial *m = material->getGLSLMaterial();
-	if (std::memcmp(&uploadedMaterial, m, sizeof(glslMaterial)) != 0) {
-		uploadedMaterial = *m;
+void TMesh::draw(const TMesh *previous) {
+	if (previous == nullptr) sendCamera();
+
+	GLint mID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MODEL);
+	if (mID != -1) glUniformMatrix4fv(mID, 1, GL_FALSE, &modelMatrix[0][0]);
+	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MV), 1, GL_FALSE, &MV[0][0]);
+	glUniformMatrix4fv(cache.getID(OBDEnums::OpenGLIDs::MATRIX_MVP), 1, GL_FALSE, &MVP[0][0]);
+
+	if (previous == nullptr || !sameMaterial(*previous)) bindMaterial();
+
+	// Draw the triangles.
+	if (previous == nullptr || previous->mesh->VAO != mesh->VAO) glBindVertexArray(mesh->VAO);
+	glDrawElements(GL_TRIANGLES, mesh->num_indices, GL_UNSIGNED_INT, 0);
+}
+
+void TMesh::sendCamera() {
+	// V and P are optional: only send the ones the program uses
+	GLint vID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_VIEW);
+	GLint pID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_PROJECTION);
+	if (vID != -1) glUniformMatrix4fv(vID, 1, GL_FALSE, glm::value_ptr(*cache.getViewMatrix()));
+	if (pID != -1) glUniformMatrix4fv(pID, 1, GL_FALSE, glm::value_ptr(*cache.getProjectionMatrix()));
+	glUniform3fv(cache.getID(OBDEnums::OpenGLIDs::CAMERA_POSITION), 1, &cache.getCameraPosition()[0]);
+}
+
+void TMesh::bindMaterial() {
+	// Update the buffers only if the material changed since the last upload
+	if (materialPending) {
 		glBindBuffer(GL_UNIFORM_BUFFER, materialID);
-		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslMaterial), &uploadedMaterial);
+		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslMaterial), &values);
+		materialPending = false;
+	}
+	if (texturesPending) {
+		glBindBuffer(GL_UNIFORM_BUFFER, textureID);
+		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslTexture), &textures);
+		texturesPending = false;
+	}
+	glBindBufferBase(GL_UNIFORM_BUFFER, 2, materialID);
+	glBindBufferBase(GL_UNIFORM_BUFFER, 3, textureID);
+
+	/*
+	* Send active textures if there are any.
+	* Those that do exist, identify them.
+	*/
+	i32 loadedTextures = 0;
+	if (textures.diffuseTexture == 1) {
+		glActiveTexture(GL_TEXTURE0 + loadedTextures);
+		glBindTexture(GL_TEXTURE_2D, textureIDs[DIFFUSE]);
+		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_DIFFUSE), loadedTextures);
+		loadedTextures++;
 	}
 
-	const glslTexture *t = material->getGLSLActiveTextures();
-	if (std::memcmp(&uploadedTextures, t, sizeof(glslTexture)) != 0) {
-		uploadedTextures = *t;
-		glBindBuffer(GL_UNIFORM_BUFFER, textureID);
-		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslTexture), &uploadedTextures);
+	if (textures.oclusionsTexture == 1) {
+		glActiveTexture(GL_TEXTURE0 + loadedTextures);
+		glBindTexture(GL_TEXTURE_2D, textureIDs[OCLUSIONS]);
+		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_OCLUSIONS), loadedTextures);
+		loadedTextures++;
 	}
+
+	if (textures.specularTexture == 1) {
+		glActiveTexture(GL_TEXTURE0 + loadedTextures);
+		glBindTexture(GL_TEXTURE_2D, textureIDs[SPECULAR]);
+		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_SPECULAR), loadedTextures);
+		loadedTextures++;
+	}
+
+	if (textures.alphaTexture == 1) {
+		glActiveTexture(GL_TEXTURE0 + loadedTextures);
+		glBindTexture(GL_TEXTURE_2D, textureIDs[ALPHA]);
+		glUniform1i(cache.getID(OBDEnums::OpenGLIDs::SAMPLER_ALPHA), loadedTextures);
+		loadedTextures++;
+	}
+}
+
+void TMesh::refreshMaterial() {
+	// Compared by value: the material can be edited or replaced at any time
+	const glslMaterial *m = material->getGLSLMaterial();
+	const glslTexture *t = material->getGLSLActiveTextures();
+	const GLuint ids[TEXTURES] = {
+		t->diffuseTexture == 1 ? material->getTexture(OBDEnums::TextureTypes::TEXTURE_DIFFUSE)->getTexture()->getTextureID() : 0,
+		t->oclusionsTexture == 1 ? material->getTexture(OBDEnums::TextureTypes::TEXTURE_OCLUSIONS)->getTexture()->getTextureID() : 0,
+		t->specularTexture == 1 ? material->getTexture(OBDEnums::TextureTypes::TEXTURE_SPECULAR)->getTexture()->getTextureID() : 0,
+		t->alphaTexture == 1 ? material->getTexture(OBDEnums::TextureTypes::TEXTURE_ALPHA)->getTexture()->getTextureID() : 0
+	};
+
+	bool changed = false;
+	if (std::memcmp(&values, m, sizeof(values)) != 0) {
+		values = *m;
+		materialPending = changed = true;
+	}
+	if (std::memcmp(&textures, t, sizeof(textures)) != 0) {
+		textures = *t;
+		texturesPending = changed = true;
+	}
+	if (std::memcmp(textureIDs, ids, sizeof(ids)) != 0) {
+		std::memcpy(textureIDs, ids, sizeof(ids));
+		changed = true;
+	}
+	if (changed) refreshSortKey();
+}
+
+static uint64_t hash(const void *data, size_t size) {
+	uint64_t h = 14695981039346656037ull;
+	for (size_t i = 0; i < size; i++) h = (h ^ ((const unsigned char*) data)[i]) * 1099511628211ull;
+	return h ^ (h >> 32);
+}
+
+void TMesh::refreshSortKey() {
+	// Transparent meshes go last and are not reordered, so all of them have the same key
+	if (textures.alphaTexture == 1) {
+		sortKey = 1ull << 63;
+		return;
+	}
+	// 15 bits for the textures, 24 for the material and 24 for the geometry. Two different materials
+	// can have the same key, but they are compared by value before drawing
+	sortKey = (hash(textureIDs, sizeof(textureIDs)) & 0x7FFF) << 48
+		| (hash(&values, sizeof(values)) & 0xFFFFFF) << 24
+		| (uint64_t) (mesh->VAO & 0xFFFFFF);
+}
+
+bool TMesh::sameMaterial(const TMesh &m) const {
+	return std::memcmp(&values, &m.values, sizeof(values)) == 0
+		&& std::memcmp(&textures, &m.textures, sizeof(textures)) == 0
+		&& std::memcmp(textureIDs, m.textureIDs, sizeof(textureIDs)) == 0;
+}
+
+uint64_t TMesh::getSortKey() const {
+	return sortKey;
 }
 
 void TMesh::setCullable(bool c) {

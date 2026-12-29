@@ -6,6 +6,7 @@
 #include "Graphics/Frustum.h"
 
 #include <random>
+#include <set>
 
 #include "check.h"
 #include "fake/gl.h"
@@ -492,6 +493,97 @@ static void culling() {
 	s.end();
 }
 
+// ---- Order of the meshes -----------------------------------------------------------------------------
+
+static void sorting() {
+	Scene s;
+	std::vector<OBDObject*> objects;
+	for (int i = 0; i < 10; i++) {
+		objects.push_back(s.engine->createObject(i + 1, i % 2 ? "data/cube.obj" : "data/multi.obj", true));
+	}
+	// 6 materials in multi.obj, and the 2 of cube.obj are among them
+	CHECK(s.engine->getMeshSorting());
+	CHECK(s.draw() == 40);
+	CHECK(gl_material_binds == 6);
+	int sorted = gl_calls;
+	std::multiset<std::vector<float>> colors, expected;
+	for (int i = 0; i < 40; i++) colors.insert(std::vector<float>(gl_log[i].diffuse, gl_log[i].diffuse + 4));
+
+	s.engine->setMeshSorting(false);
+	CHECK(s.draw() == 40);
+	CHECK(gl_material_binds == 40 && gl_calls > sorted);
+	for (int i = 0; i < 40; i++) expected.insert(std::vector<float>(gl_log[i].diffuse, gl_log[i].diffuse + 4));
+	CHECK(colors == expected);
+	s.engine->setMeshSorting(true);
+
+	// Edit the material of just one object: the others do not change
+	objects[1]->getMaterial("plain")->getGLSLMaterial()->diffuseColor = glm::vec4(0.25, 0.5, 0.75, 1);
+	for (int frame = 0; frame < 2; frame++) {
+		s.draw();
+		CHECK(gl_material_binds == 7);
+		int edited = 0;
+		for (int i = 0; i < 40; i++) edited += gl_log[i].diffuse[0] == 0.25f;
+		CHECK(edited == 1);
+	}
+	// And back, while the buffer that is bound may be the one of another mesh
+	objects[1]->getMaterial("plain")->getGLSLMaterial()->diffuseColor = objects[3]->getMaterial("plain")->getGLSLMaterial()->diffuseColor;
+	s.draw();
+	CHECK(gl_material_binds == 6);
+	for (int i = 0; i < 40; i++) CHECK(gl_log[i].diffuse[0] != 0.25f);
+
+	for (OBDObject *o : objects) delete o;
+	s.end();
+}
+
+// What is drawn between meshes, or changes how they look, has to respect the order of the tree
+static void sortingLimits() {
+	Scene s;
+	OBDSceneNode *before = s.engine->createSceneNode(), *middle = s.engine->createSceneNode(), *after = s.engine->createSceneNode();
+	OBDObject *glass = s.engine->createObject(before, 1, "data/glass.obj", true);
+	OBDObject *a = s.engine->createObject(before, 2, "data/cube.obj", true);
+	OBDSceneNode *own = s.engine->createShaderedSceneNode(middle, "own", VERTEX, FRAGMENT);
+	OBDObject *b = s.engine->createObject(own, 3, "data/cube.obj", true);
+	OBDObject *d = s.engine->createObject(middle, 5, "data/cube.obj", true);
+	OBDLight *late = new OBDLight(middle, OBDColor(1, 1, 1, 1), 1, 1, 1);
+	OBDObject *c = s.engine->createObject(after, 4, "data/cube.obj", true);
+	OBDCamera *second = new OBDCamera(after, 100, 100, 1000, 45);
+	second->setCameraPosition(glm::vec3(7, 5, 5));
+	second->setTargetPosition(glm::vec3(0, 0, 0));
+	OBDObject *e = s.engine->createObject(after, 6, "data/cube.obj", true);
+	unsigned normal = s.engine->getRegisteredShaderProgram("default")->getShaderProgram();
+	unsigned other = s.engine->getRegisteredShaderProgram("own")->getShaderProgram();
+
+	CHECK(s.draw() == 11);
+	for (int i = 0; i < 11; i++) {
+		CHECK(gl_log[i].program == (i == 3 || i == 4 ? other : normal)); // b
+		CHECK(gl_log[i].lights == (i < 7 ? 1 : 2)); // c and e
+		CHECK(gl_log[i].camera[0] == (i < 9 ? 5 : 7)); // e
+	}
+	// The glass was visited first, but it is transparent
+	CHECK(std::abs(gl_log[2].diffuse[0] - 0.3f) < 0.01f && gl_log[0].diffuse[0] > 0.5f && gl_log[1].diffuse[0] > 0.5f);
+
+	// Out of OBDEngine::draw nothing waits
+	gl_reset();
+	s.engine->getRootNode()->draw();
+	CHECK(gl_draws == 11);
+	TEntity::cache.getLights()->clear();
+
+	delete a;
+	delete glass;
+	CHECK(s.draw() == 8);
+	delete late;
+	delete second;
+	delete d;
+	delete e;
+	delete b;
+	delete c;
+	delete own;
+	delete before;
+	delete middle;
+	delete after;
+	s.end();
+}
+
 // ---- Resources -----------------------------------------------------------------------------------
 
 static void asyncLoads() {
@@ -534,7 +626,7 @@ int main(int argc, char **argv) {
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
 		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
-		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

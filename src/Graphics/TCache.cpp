@@ -1,4 +1,5 @@
 #include "TCache.h"
+#include "TMesh.h"
 
 TCache::TCache() {
     for (i32 i = 0; i < (i32)OBDEnums::OpenGLIDs::PARAMS; i++) {
@@ -11,6 +12,8 @@ TCache::TCache() {
 	lightsPending = false;
 	frustumCulling = true;
 	shaderSwaps = 0;
+	meshSorting = true;
+	drawingFrame = false;
 }
 
 TCache::~TCache() {
@@ -79,6 +82,7 @@ GLuint TCache::getID(OBDEnums::OpenGLIDs s) {
 
 void TCache::setViewMatrix(glm::mat4 m) {
     viewMatrix = m;
+    viewProjectionMatrix = projectionMatrix * viewMatrix;
 }
 
 glm::mat4 *TCache::getViewMatrix() {
@@ -87,10 +91,15 @@ glm::mat4 *TCache::getViewMatrix() {
 
 void TCache::setProjectionMatrix(glm::mat4 m) {
     projectionMatrix = m;
+    viewProjectionMatrix = projectionMatrix * viewMatrix;
 }
 
 glm::mat4 *TCache::getProjectionMatrix() {
     return &projectionMatrix;
+}
+
+const glm::mat4 &TCache::getViewProjectionMatrix() {
+    return viewProjectionMatrix;
 }
 
 void TCache::setCameraPosition(glm::vec3 m) {
@@ -142,6 +151,49 @@ void TCache::enterShader() {
 
 void TCache::leaveShader() {
 	shaderSwaps--;
+}
+
+void TCache::setMeshSorting(bool s) {
+	meshSorting = s;
+}
+
+bool TCache::getMeshSorting() {
+	return meshSorting;
+}
+
+void TCache::beginFrame() {
+	drawingFrame = true;
+}
+
+void TCache::endFrame() {
+	flushMeshes();
+	drawingFrame = false;
+	lights->clear();
+}
+
+bool TCache::canQueue() {
+	return meshSorting && drawingFrame && shaderSwaps == 0;
+}
+
+void TCache::queueMesh(TMesh *m) {
+	QueuedMesh q = {m->getSortKey(), (u32) meshQueue.size(), m};
+	meshQueue.push_back(q);
+}
+
+void TCache::flushMeshes() {
+	if (meshQueue.empty()) return;
+
+	std::sort(meshQueue.begin(), meshQueue.end(), [](const QueuedMesh &a, const QueuedMesh &b) {
+		return a.key != b.key ? a.key < b.key : a.order < b.order;
+	});
+
+	const TMesh *previous = nullptr;
+	for (std::vector<QueuedMesh>::iterator it = meshQueue.begin(); it != meshQueue.end(); ++it) {
+		it->mesh->draw(previous);
+		previous = it->mesh;
+	}
+	glBindVertexArray(0);
+	meshQueue.clear();
 }
 
 bool TCache::canCull() {

@@ -16,6 +16,11 @@ extern int gl_light_amount;     // Last value of the uniform lightAmount
 extern int gl_tex_uploads, gl_tex_format, gl_tex_internal, gl_unpack, gl_swizzle[4];
 extern int gl_mipmaps_after_upload;
 
+// State of each draw call
+struct gl_draw { unsigned program, vao; int lights; float diffuse[4], camera[3]; };
+extern struct gl_draw gl_log[4096];
+extern int gl_material_binds;
+
 int gl_live(int kind);
 const void *gl_uniform_buffer(int binding, long *size);
 void gl_reset(void);

@@ -54,6 +54,7 @@ TImage::~TImage(){
 }
 
 void TImage::beginDraw(){
+	cache.flushMeshes();
 	glm::mat4 mvp = vp * m;
 	glUniformMatrix4fv(mvpID, 1, GL_FALSE, glm::value_ptr(mvp));
 

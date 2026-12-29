@@ -57,26 +57,53 @@ class TMesh : public TEntity {
          * 
          */
         bool getCullable();
-    private:
+
         /**
-         * @brief Update the material buffers if the material changed since the last upload.
+         * @brief Draw the mesh with the matrices of its last visit.
+         * 
+         * @param previous mesh drawn just before, whose state can be reused, or nullptr
+         */
+        void draw(const TMesh *previous);
+
+        /**
+         * @brief Meshes with similar keys share state. The transparent ones have the highest key.
          * 
          */
-        void uploadMaterial();
+        uint64_t getSortKey() const;
+    private:
+        enum { DIFFUSE, OCLUSIONS, SPECULAR, ALPHA, TEXTURES };
+
+        void sendCamera();
+        void bindMaterial();
+
+        /**
+         * @brief Copy the current values of the material and take note of what has to be uploaded.
+         * 
+         */
+        void refreshMaterial();
+        void refreshSortKey();
+        bool sameMaterial(const TMesh&) const;
 
         glslMesh *mesh;
         OBDMaterial *material;
 
-		glm::mat4 modelMatrix;
+        // Of the last visit
+        glm::mat4 modelMatrix;
+        glm::mat4 MV;
+        glm::mat4 MVP;
 
         bool cullable;
         
         GLuint materialID;
         GLuint textureID;
 
-        // Contents of the buffers
-        glslMaterial uploadedMaterial;
-        glslTexture uploadedTextures;
+        // Material of the last visit, and whether the buffers do not have it yet
+        glslMaterial values;
+        glslTexture textures;
+        GLuint textureIDs[TEXTURES];
+        bool materialPending;
+        bool texturesPending;
+        uint64_t sortKey;
 };
 
 #endif

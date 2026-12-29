@@ -14,7 +14,11 @@
 int gl_draws, gl_calls, gl_uploads, gl_errors, gl_light_amount;
 int gl_tex_uploads, gl_tex_format, gl_tex_internal, gl_unpack = 4, gl_swizzle[4];
 int gl_mipmaps_after_upload;
+int gl_material_binds;
+struct gl_draw gl_log[4096];
 
+static unsigned program, vao;
+static float camera[3];
 static char alive[LIVE_KINDS][MAX_NAMES];
 static unsigned last[LIVE_KINDS];
 static struct { void *data; long size; } buffers[MAX_NAMES];
@@ -32,7 +36,7 @@ const void *gl_uniform_buffer(int binding, long *size) {
 }
 
 void gl_reset(void) {
-	gl_draws = gl_calls = gl_uploads = gl_tex_uploads = gl_tex_format = gl_tex_internal = 0;
+	gl_material_binds = gl_draws = gl_calls = gl_uploads = gl_tex_uploads = gl_tex_format = gl_tex_internal = 0;
 	gl_mipmaps_after_upload = 0;
 	gl_unpack = 4;
 	memset(gl_swizzle, 0, sizeof(gl_swizzle));
@@ -81,6 +85,7 @@ void glBindBuffer(unsigned target, unsigned b) {
 void glBindBufferBase(unsigned target, unsigned i, unsigned b) {
 	gl_calls++;
 	uniform_buffer = bindings[i] = b;
+	gl_material_binds += i == 2;
 }
 void glBufferData(unsigned target, long size, const void *data, unsigned usage) {
 	if (target != UNIFORM_BUFFER) return;
@@ -106,6 +111,8 @@ int glGetUniformLocation(unsigned program, const char *name) {
 	return 5;
 }
 unsigned glGetUniformBlockIndex(unsigned program, const char *name) { return 0; }
+// The engine only uses it for the position of the camera
+void glUniform3fv(int location, int n, const float *v) { gl_calls++; memcpy(camera, v, sizeof(camera)); }
 void glUniform1i(int location, int v) {
 	gl_calls++;
 	if (location == LIGHT_AMOUNT_LOCATION) gl_light_amount = v;
@@ -125,21 +132,28 @@ void glTexImage2D(unsigned target, int level, int internal, int w, int h, int bo
 void glGenerateMipmap(unsigned target) { gl_mipmaps_after_upload = 1; }
 
 // Drawing
-void glDrawElements(void) { gl_calls++; gl_draws++; }
+void glBindVertexArray(unsigned v) { gl_calls++; vao = v; }
+void glUseProgram(unsigned p) { gl_calls++; program = p; }
+void glDrawElements(void) {
+	struct gl_draw d = {program, vao, gl_light_amount};
+	memcpy(d.camera, camera, sizeof(camera));
+	// The diffuse color is the second vec4 of the material
+	if (buffers[bindings[2]].size >= 32) memcpy(d.diffuse, (char*) buffers[bindings[2]].data + 16, 16);
+	if (gl_draws < 4096) gl_log[gl_draws] = d;
+	gl_calls++;
+	gl_draws++;
+}
 void glDrawArrays(void) { gl_calls++; gl_draws++; }
 
 #define COUNTED(name) void name(void) { gl_calls++; }
 COUNTED(glActiveTexture)
 COUNTED(glBindTexture)
-COUNTED(glBindVertexArray)
 COUNTED(glDepthMask)
 COUNTED(glUniform1f)
 COUNTED(glUniform2f)
 COUNTED(glUniform3f)
-COUNTED(glUniform3fv)
 COUNTED(glUniform4f)
 COUNTED(glUniformMatrix4fv)
-COUNTED(glUseProgram)
 
 #define IGNORED(name) void name(void) {}
 IGNORED(glAttachShader)

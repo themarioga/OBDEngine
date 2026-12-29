@@ -54,6 +54,7 @@ TBillboard::~TBillboard() {
 }
 
 void TBillboard::beginDraw() {
+	cache.flushMeshes();
 	glm::mat4 pM = *cache.getProjectionMatrix();
 	glm::mat4 vM = *cache.getViewMatrix();
 

@@ -21,6 +21,7 @@ TCamera::~TCamera() {
 }
 
 void TCamera::beginDraw() {
+    cache.flushMeshes();
     cache.setProjectionMatrix(pMat);
     cache.setViewMatrix(vMat);
 	cache.setCameraPosition(cameraPosition);

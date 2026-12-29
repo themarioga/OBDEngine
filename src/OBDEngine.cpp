@@ -88,10 +88,9 @@ void OBDEngine::draw() {
 	OBDManager->Update();
 
     // Draw our tree
+    TEntity::cache.beginFrame();
     rootNode -> draw();
-
-    // Clear light cache
-    TEntity::cache.getLights()->clear();
+    TEntity::cache.endFrame();
 }
 
 #ifdef USEVIDEO
@@ -316,6 +315,14 @@ void OBDEngine::setFrustumCulling(bool f) {
 
 bool OBDEngine::getFrustumCulling() {
 	return TEntity::cache.getFrustumCulling();
+}
+
+void OBDEngine::setMeshSorting(bool s) {
+	TEntity::cache.setMeshSorting(s);
+}
+
+bool OBDEngine::getMeshSorting() {
+	return TEntity::cache.getMeshSorting();
 }
 
 void OBDEngine::setClearColor(OBDColor c) {
