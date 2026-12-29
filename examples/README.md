@@ -9,6 +9,15 @@ make -j              # compila todos en build/
 make VIDEO=1 15_video
 ```
 
+O con `run.sh`, desde cualquier carpeta, que además comprueba las dependencias y activa el vídeo cuando hace falta:
+
+```sh
+./run.sh             # muestra la lista y pregunta
+./run.sh 4           # por número, o por nombre: ./run.sh lights
+./run.sh all         # todos, uno tras otro
+./run.sh -b          # solo compila
+```
+
 Se ejecutan desde esta carpeta, porque las rutas de los datos son relativas. Se cierran con ESC (el primero, cerrando la ventana), y los controles de cada uno salen en la terminal.
 
 | Ejemplo | Qué enseña |
