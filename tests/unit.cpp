@@ -569,10 +569,28 @@ static void resourcesDieWithEngine() {
 	delete a;
 }
 
+// The name belongs to the last program that uses it
+static void repeatedPrograms() {
+	Scene s;
+	OBDShaderProgram *p = s.engine->createShaderProgram("default", VERTEX, FRAGMENT);
+	// The scene changes when it is told to
+	OBDObject *o = s.engine->createObject(1, "data/cube.obj", true);
+	s.draw();
+	CHECK(gl_log[0].program != p->getShaderProgram());
+	s.engine->setCurrentShaderProgram("default");
+	s.draw();
+	CHECK(gl_log[0].program == p->getShaderProgram());
+	delete o;
+	OBDSceneNode *n = s.engine->createShaderedSceneNode("default", VERTEX, FRAGMENT);
+	CHECK(p != s.engine->getRegisteredShaderProgram("default"));
+	delete n;
+	s.end();
+}
+
 static void programs() {
 	Scene s;
 	OBDShaderProgram *p = s.engine->createShaderProgram("default", VERTEX, FRAGMENT);
-	CHECK(p != s.engine->getRegisteredShaderProgram("default"));
+	CHECK(p == s.engine->getRegisteredShaderProgram("default"));
 	ResourceGLSL v, f;
 	v.load(VERTEX);
 	f.load(FRAGMENT);
@@ -1076,7 +1094,7 @@ static void asyncTextures() {
 	OBDTexture *mine = s.engine->createTexture(DIFFUSE, "data/t.png");
 	changed->getMaterial("checker")->setTexture(mine);
 	delete destroyed;
-	CHECK(s.draw() == 4);
+	CHECK(s.draw() == 5);
 
 	wait("data/checker.png");
 	s.draw();
@@ -1419,6 +1437,84 @@ static void end() {
 	delete s.engine;
 }
 
+static void animationSpeed() {
+	Scene s;
+	OBDAnimation *a = s.engine->createAnimation(std::vector<std::string>(10, "data/m.obj"), "data/m.mtl", true);
+	// It is seen from the beginning
+	CHECK(s.draw() == 1 && a->getCurrentFrame() == 0);
+	a->setFramesPerSecond(20);
+
+	// The same speed with short and long frames
+	for (f32 step : {1, 7, 40, 90, 130}) {
+		a->setCurrentFrame(3);
+		f32 time = 0;
+		while (time < 2000) {
+			a->update(step);
+			time += step;
+			f32 expected = 3 + time / 50;
+			// The limits between two frames can round to any of them
+			if (std::abs(expected - std::round(expected)) > 0.01) CHECK(a->getCurrentFrame() == (int) expected % 10);
+			CHECK(s.draw() == 1);
+		}
+	}
+	a->setCurrentFrame(0);
+	a->update(1e7 + 75);
+	CHECK(a->getCurrentFrame() == 1 && s.draw() == 1);
+	a->update(0);
+	a->update(-500);
+	CHECK(a->getCurrentFrame() == 1);
+	// updateFrame goes on from there
+	a->updateFrame();
+	CHECK(a->getCurrentFrame() == 2);
+	a->setFramesPerSecond(0);
+	a->update(500);
+	CHECK(a->getCurrentFrame() == 2);
+	// Hidden, it is stopped
+	a->setFramesPerSecond(20);
+	a->setActive(false);
+	a->update(500);
+	CHECK(a->getCurrentFrame() == 0 && s.draw() == 0);
+	delete a;
+	s.end();
+}
+
+static void replacedTextures() {
+	Scene s;
+	ResourceManager *r = s.engine->getResourceManager();
+	ResourceMTL *mtl = (ResourceMTL*) r->getResource("data/cube.mtl", true);
+	OBDObject *loaded = s.engine->createObject(0, "data/shared.obj", true), *plain = s.engine->createObject(0, "data/shared.obj", false);
+	ResourceIMG *image = (ResourceIMG*) r->getLoadedResource("data/checker.png");
+	for (int i = 0; i < 2; i++) {
+		loaded->setMaterials(mtl);
+		OBDTexture *t = loaded->getMaterial("checker")->getTexture(DIFFUSE);
+		CHECK(t && t->getTexture() == image);
+		// The ones without textures go on without them
+		plain->setMaterials(mtl);
+		CHECK(!plain->getMaterial("checker")->getTexture(DIFFUSE));
+	}
+	// Until they are asked for
+	s.engine->loadObjectTexturesFromMTL(plain, mtl);
+	plain->setMaterials(mtl);
+	CHECK(plain->getMaterial("checker")->getTexture(DIFFUSE));
+	s.draw();
+
+	// Without waiting, if they were loaded without waiting
+	OBDObject *async = s.engine->createObject(0, "data/glass.obj", false);
+	s.engine->loadObjectTexturesFromMTL(async, mtl, false);
+	async->setMaterials(mtl);
+	OBDEnums::TextureTypes alpha = OBDEnums::TextureTypes::TEXTURE_ALPHA;
+	CHECK(!async->getMaterial("glass")->getTexture(alpha));
+	for (int i = 0; i < 2000 && !async->getMaterial("glass")->getTexture(alpha); i++) {
+		s.draw();
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	CHECK(async->getMaterial("glass")->getTexture(alpha));
+	delete async;
+	delete plain;
+	delete loaded;
+	s.end();
+}
+
 static bool fails(std::function<void()> action) {
 	try { action(); } catch (OBDError &e) { return std::string(e.what()) != ""; }
 	return false;
@@ -1605,9 +1701,9 @@ int main(int argc, char **argv) {
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
 		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"movedTerrain", movedTerrain}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
-		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
+		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

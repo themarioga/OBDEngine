@@ -28,10 +28,27 @@ class OBDAnimation : public OBDEntity {
         ~OBDAnimation();
 
 		/**
-		 * @brief loop throught this animation's frames.
+		 * @brief Go to the next frame, and to the first one after the last, whatever the time is. See update
 		 * 
 		 */
 		void updateFrame();
+
+		/**
+		 * @brief Advance the frames of the given time. Call it in each frame of the application, so the speed of the
+		 * animation does not depend on it. Without calling it, or if it is not active, the animation is stopped
+		 * 
+		 * @param milliseconds since the last call
+		 */
+		void update(f32 milliseconds);
+
+		/**
+		 * @brief Set the speed of update. Initially, 24
+		 * 
+		 * @param framesPerSecond
+		 */
+		void setFramesPerSecond(f32 framesPerSecond);
+
+		f32 getFramesPerSecond();
 
 		/**
 		 * @brief Set wether or not this entity is active.
@@ -45,6 +62,12 @@ class OBDAnimation : public OBDEntity {
 		 * @param nFrame frame index.
 		 */
 		void setCurrentFrame(i32 nFrame);
+
+		/**
+		 * @brief Get the index of the frame that is seen
+		 * 
+		 */
+		i32 getCurrentFrame();
 
 		/**
 		 * @brief Get the Number Of Frames object
@@ -70,6 +93,9 @@ class OBDAnimation : public OBDEntity {
 		i32 numberOfFrames;
 		i32 currentFrame;
 		i32 nextFrame;
+		f32 framesPerSecond;
+		// Part of the next frame that has already passed
+		f32 pending;
 };
 
 #endif

@@ -47,7 +47,9 @@ class OBDObject : public OBDEntity {
         void setMaterial(std::string, OBDMaterial *mtl);
 
         /**
-         * @brief Set the Material object
+         * @brief Replace all the materials with the ones of a file that have the same name. If the textures of the
+         * object were loaded, with createObject or OBDEngine::loadObjectTexturesFromMTL, the new ones are loaded in the
+         * same way
          * 
          * @param mtl 
          */
@@ -103,6 +105,11 @@ class OBDObject : public OBDEntity {
          */
         u32 getMeshAmount();
     private:
+		friend class OBDEngine;
+
+		// How the engine loaded the textures. Empty if it did not
+		std::function<void(ResourceMTL*)> textureLoader;
+
 		aabb::AABB boundingBox;
 
         std::map<std::string, OBDMesh*> *meshes;

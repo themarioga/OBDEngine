@@ -278,7 +278,9 @@ class OBDEngine {
         void registerLight(OBDLight* lightNode);
 
         /**
-         * @brief add a shader to the register of shaders
+         * @brief give a name to a shader program, which still belongs to the caller. If the name was in use, it is now the
+         * one of this program, but whatever already used the other one goes on with it: also the scene, until
+         * setCurrentShaderProgram is called. The same happens with the ones that the engine creates
          * 
          * @param shader name
          * @param shaderProgram shader 

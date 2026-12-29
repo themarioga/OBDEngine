@@ -212,7 +212,7 @@ OBDShaderProgram *OBDEngine::createShaderProgram(std::string programName, std::s
 	ResourceGLSL *s2 = (ResourceGLSL*)OBDManager->getResource(fs, true);
 	OBDShaderProgram *p = new OBDShaderProgram(s1, s2);
 	ownedPrograms.push_back(p);
-    shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(programName, p));
+    registerShaderProgram(programName, p);
     return p;
 }
 
@@ -231,7 +231,7 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(std::string sN, std::string vs,
 	ResourceGLSL *s2 = (ResourceGLSL*)OBDManager->getResource(fs, true);
 	OBDShaderProgram *p = new OBDShaderProgram(s1, s2);
 	ownedPrograms.push_back(p);
-    shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(sN, p));
+    registerShaderProgram(sN, p);
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), rootNode);
 	shaderNodes.push_back(t);
 	return new OBDSceneNode(t);
@@ -242,13 +242,14 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string s
 	ResourceGLSL *s2 = (ResourceGLSL*)OBDManager->getResource(fs, true);
 	OBDShaderProgram *p = new OBDShaderProgram(s1, s2);
 	ownedPrograms.push_back(p);
-    shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(sN, p));
+    registerShaderProgram(sN, p);
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), pa->getLastNode());
 	shaderNodes.push_back(t);
 	return new OBDSceneNode(t, pa);
 }
 
 void OBDEngine::loadObjectTexturesFromMTL(OBDObject *obj, ResourceMTL *mtl, bool sync) {
+	obj->textureLoader = [this, obj, sync](ResourceMTL *other) { loadObjectTexturesFromMTL(obj, other, sync); };
 	for (std::map<std::string, OBDMaterial*>::iterator it = obj->getMaterials()->begin(); it != obj->getMaterials()->end(); ++it) {
 		loadTextures(it->second, mtl, sync);
 	}
@@ -304,7 +305,11 @@ void OBDEngine::registerCamera(OBDCamera* cameraNode) {
 }
 
 void OBDEngine::registerShaderProgram(std::string programName, OBDShaderProgram *r) {
-    shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(programName, r));
+    OBDShaderProgram *&registered = shaderPrograms[programName];
+    if (registered != nullptr && registered != r) {
+        std::cerr << "Aviso: el nombre '" << programName << "' pasa a ser de otro programa de shaders" << std::endl;
+    }
+    registered = r;
 }
 
 void OBDEngine::setCurrentShaderProgram(std::string programName) {

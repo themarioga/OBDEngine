@@ -10,6 +10,8 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 	numberOfFrames = o->size();
 	currentFrame = 0;
 	nextFrame = 0;
+	framesPerSecond = 24;
+	pending = 0;
 
 	auto it = m->getResource()->begin();
 
@@ -31,7 +33,8 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
         tempMesh -> getFirstNode()->setParent(scaleNode);
         scaleNode -> addChild(tempMesh->getFirstNode());
 
-		tempMesh -> setActive(false);
+		// Only the first one is seen
+		tempMesh -> setActive(i == 0);
 
 		frames -> push_back(tempMesh);
 	}
@@ -68,6 +71,28 @@ void OBDAnimation::updateFrame() {
 	}
 }
 
+void OBDAnimation::update(f32 milliseconds) {
+	if (!getActive() || milliseconds <= 0 || framesPerSecond <= 0) return;
+
+	// Whole turns do not change anything
+	pending = std::fmod(pending + milliseconds * framesPerSecond / 1000, (f32) numberOfFrames);
+	const i32 due = (i32) pending;
+	if (due == 0) return;
+
+	const f32 rest = pending - due;
+	setCurrentFrame((currentFrame + due) % numberOfFrames);
+	nextFrame = (currentFrame + 1) % numberOfFrames;
+	pending = rest;
+}
+
+void OBDAnimation::setFramesPerSecond(f32 f) {
+	framesPerSecond = f;
+}
+
+f32 OBDAnimation::getFramesPerSecond() {
+	return framesPerSecond;
+}
+
 void OBDAnimation::setActive(bool a){
 	OBDEntity::setActive(a);
 	// When deactivating an animation, reset it.
@@ -82,7 +107,12 @@ void OBDAnimation::setCurrentFrame(i32 nFrame){
 	// Jump to the desired frame and nebale it.
 	currentFrame = nFrame;
 	nextFrame = nFrame;
+	pending = 0;
 	frames -> at(currentFrame) -> setActive(true);
+}
+
+i32 OBDAnimation::getCurrentFrame(){
+	return currentFrame;
 }
 
 i32 OBDAnimation::getNumberOfFrames(){

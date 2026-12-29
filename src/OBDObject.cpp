@@ -114,6 +114,10 @@ void OBDObject::setMaterials(ResourceMTL *mtl) {
 	for (std::vector<OBDMaterial*>::iterator it = previousMaterials.begin(); it != previousMaterials.end(); ++it) {
 		delete *it;
 	}
+
+	// A copy, because loading them sets it again
+	std::function<void(ResourceMTL*)> load = textureLoader;
+	if (load) load(mtl);
 }
 
 OBDMesh *OBDObject::getMesh(std::string meshName) {
