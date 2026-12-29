@@ -289,6 +289,20 @@ class OBDEngine {
         void setClearColor(OBDColor);
 
         /**
+         * @brief Skip the meshes that are out of the view of the camera. Enabled by default. It never
+         * applies to the nodes with their own shader; for a default shader that moves the vertices,
+         * use TMesh::setCullable. It is shared by every engine.
+         * 
+         */
+        void setFrustumCulling(bool);
+
+        /**
+         * @brief Whether the meshes out of the view are skipped.
+         * 
+         */
+        bool getFrustumCulling();
+
+        /**
          * @brief get the root of the tree
          * 
          * @return TNode* 

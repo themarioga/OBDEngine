@@ -1,10 +1,12 @@
 #include "TMesh.h"
+#include "Frustum.h"
 
 #include <cstring>
 
 TMesh::TMesh(glslMesh *r, OBDMaterial *m) : TEntity() {
 	mesh = r;
 	material = m;
+	cullable = true;
 
 	modelMatrix = glm::mat4(1.0f);
 
@@ -42,6 +44,10 @@ void TMesh::beginDraw() {
 	// Multiply matrices 
 	glm::mat4 MV = vM * modelMatrix;
 	glm::mat4 MVP = pM * vM * modelMatrix;
+
+	// Nothing to draw if the mesh is out of the view
+	if (cullable && mesh->hasBounds && cache.canCull() && isOutsideFrustum(MVP, mesh->aabbMin, mesh->aabbMax)) return;
+
 	// M, V and P are optional: only send the ones the program uses
 	GLint mID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_MODEL);
 	GLint vID = (GLint) cache.getID(OBDEnums::OpenGLIDs::MATRIX_VIEW);
@@ -118,6 +124,14 @@ void TMesh::uploadMaterial() {
 		glBindBuffer(GL_UNIFORM_BUFFER, textureID);
 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslTexture), &uploadedTextures);
 	}
+}
+
+void TMesh::setCullable(bool c) {
+	cullable = c;
+}
+
+bool TMesh::getCullable() {
+	return cullable;
 }
 
 void TMesh::setMaterial(OBDMaterial *m) {

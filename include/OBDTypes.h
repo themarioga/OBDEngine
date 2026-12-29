@@ -63,6 +63,11 @@ inline bool operator==(const glslLight& l, const glslLight& r) { return (l.posit
 struct glslMesh {
     GLuint VAO;
 	u32 num_indices;
+
+	// Box that contains every vertex, in the space of the model. Without it, the mesh is always drawn
+	bool hasBounds = false;
+	glm::vec3 aabbMin;
+	glm::vec3 aabbMax;
 };
 
 // Material data to use in shaders

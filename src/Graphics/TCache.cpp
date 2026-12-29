@@ -9,6 +9,8 @@ TCache::TCache() {
 	lightsID = 0;
 	lightsUsers = 0;
 	lightsPending = false;
+	frustumCulling = true;
+	shaderSwaps = 0;
 }
 
 TCache::~TCache() {
@@ -124,6 +126,26 @@ void TCache::uploadLights() {
 	glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
 	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glslLight) * lightNumber, lights->data());
 	glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightsID);
+}
+
+void TCache::setFrustumCulling(bool f) {
+	frustumCulling = f;
+}
+
+bool TCache::getFrustumCulling() {
+	return frustumCulling;
+}
+
+void TCache::enterShader() {
+	shaderSwaps++;
+}
+
+void TCache::leaveShader() {
+	shaderSwaps--;
+}
+
+bool TCache::canCull() {
+	return frustumCulling && shaderSwaps == 0;
 }
 
 std::stack<glm::mat4>& TCache::getMatrixStack() {

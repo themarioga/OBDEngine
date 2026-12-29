@@ -125,6 +125,36 @@ class TCache {
         void uploadLights();
 
         /**
+         * @brief Enable or disable skipping the meshes that are out of the view.
+         * 
+         */
+        void setFrustumCulling(bool);
+
+        /**
+         * @brief Whether the meshes out of the view are skipped.
+         * 
+         */
+        bool getFrustumCulling();
+
+        /**
+         * @brief The nodes drawn from now on, until leaveShader, use another program. Can be nested.
+         * 
+         */
+        void enterShader();
+
+        /**
+         * @brief End of the nodes that use another program.
+         * 
+         */
+        void leaveShader();
+
+        /**
+         * @brief Whether a mesh can be skipped now. Never with another program, as it may move the vertices.
+         * 
+         */
+        bool canCull();
+
+        /**
          * @brief Get the Matrix Stack object
          * 
          * @return std::stack<glm::mat4>& 
@@ -158,6 +188,9 @@ class TCache {
 		GLuint lightsID;
 		i32 lightsUsers;
 		bool lightsPending;
+
+		bool frustumCulling;
+		i32 shaderSwaps;
         std::vector<glslLight> *lights;
 };
 

@@ -11,10 +11,12 @@ TShaderSwapper::~TShaderSwapper() {
 void TShaderSwapper::beginDraw() {
 	// Pending lights belong to the program in use until now
 	cache.uploadLights();
+	cache.enterShader();
 	if (programID != 0) glUseProgram(programID);
 }
 
 void TShaderSwapper::endDraw() {
+	cache.leaveShader();
     if (programID != 0) glUseProgram(TEntity::cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID));
 }
 

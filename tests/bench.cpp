@@ -1,4 +1,5 @@
-// Usage: bench obj <n> | bench frame <objects> [--gpu]
+// Usage: bench obj <n> | bench frame <objects> [--gpu] [--no-culling] [--overview]
+// --overview: every object is visible, instead of around one fifth of them
 // The frame ends with glFinish, so it includes the driver and the renderer.
 #include "OBDEngine.h"
 #include "ResourceManager/ResourceOBJ.h"
@@ -27,10 +28,17 @@ int main(int argc, char **argv) {
 		return 0;
 	}
 
-	createContext(argc > 3);
+	bool gpu = false, culling = true, overview = false;
+	for (int i = 3; i < argc; i++) {
+		if (std::string(argv[i]) == "--gpu") gpu = true;
+		if (std::string(argv[i]) == "--no-culling") culling = false;
+		if (std::string(argv[i]) == "--overview") overview = true;
+	}
+	createContext(gpu);
 	createFramebuffer(1280, 720);
 	OBDEngine e;
 	e.Init(1280, 720);
+	e.setFrustumCulling(culling);
 	e.createShaderProgram("default", "../shaders/vertexShader.glsl", "../shaders/fragmentShader.glsl");
 	e.setCurrentShaderProgram("default");
 	OBDCamera *c = e.createCamera(1000, 45);
@@ -38,6 +46,11 @@ int main(int argc, char **argv) {
 	c->setTargetPosition(glm::vec3(50, 0, 50));
 	e.createLight(OBDColor(1, 1, 1, 1), 1, 0.3, 0.001);
 	int side = std::ceil(std::sqrt((double) n));
+	if (overview) {
+		c->setCameraPosition(glm::vec3(0, 6 * side, 1));
+		c->setTargetPosition(glm::vec3(0, 0, 0));
+		c->setFarValue(10000);
+	}
 	for (int i = 0; i < n; i++) {
 		e.createObject(0, "data/cube.obj", true)->setPosition(glm::vec3(4 * (i % side - side / 2), 0, 4 * (i / side - side / 2)));
 	}

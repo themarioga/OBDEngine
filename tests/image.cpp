@@ -176,6 +176,18 @@ static int compare(const Pixels &a, const Pixels &b, int tolerance) {
 	return different;
 }
 
+// Culling must not change a single pixel, wherever the camera is
+static void checkCulling() {
+	for (int i = 0; i < 60; i++) {
+		glm::vec3 from(12 * std::sin(i * 1.7), 6 * std::sin(i * 0.9), 12 * std::cos(i * 1.1));
+		look(from, from + glm::vec3(std::cos(i * 2.3), 0.6 * std::sin(i * 1.3), std::sin(i * 2.3)));
+		engine->setFrustumCulling(false);
+		Pixels all = draw();
+		engine->setFrustumCulling(true);
+		CHECK(compare(all, draw(), 0) == 0);
+	}
+}
+
 int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> scenes = {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
@@ -215,6 +227,7 @@ int main(int argc, char **argv) {
 		if (different) printf("%d different pixels\n", different);
 		if (different > MAX_DIFFERENT_PIXELS) save("build/" + name + ".tga", p);
 		CHECK(different <= MAX_DIFFERENT_PIXELS);
+		checkCulling();
 	}
 	PASS();
 }

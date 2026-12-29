@@ -23,6 +23,15 @@ OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32
 
 	mesh -> num_indices = ibo -> size();
 
+	if (!vertex_vector.empty()) {
+		mesh -> hasBounds = true;
+		mesh -> aabbMin = mesh -> aabbMax = vertex_vector[0];
+		for (std::vector<glm::vec3>::iterator it = vertex_vector.begin(); it != vertex_vector.end(); ++it) {
+			mesh -> aabbMin = glm::min(mesh -> aabbMin, *it);
+			mesh -> aabbMax = glm::max(mesh -> aabbMax, *it);
+		}
+	}
+
 	glGenVertexArrays(1, &mesh->VAO);
 	glGenBuffers(1, &vboid);
 	glGenBuffers(1, &iboid);

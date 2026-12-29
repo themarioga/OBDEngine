@@ -44,6 +44,19 @@ class TMesh : public TEntity {
          * @param m 
          */
         OBDMaterial *getMaterial();
+
+        /**
+         * @brief Allow skipping the mesh when it is out of the view. Disable it if the shader moves
+         * the vertices out of the box of the model. Enabled by default.
+         * 
+         */
+        void setCullable(bool);
+
+        /**
+         * @brief Whether the mesh can be skipped when it is out of the view.
+         * 
+         */
+        bool getCullable();
     private:
         /**
          * @brief Update the material buffers if the material changed since the last upload.
@@ -55,6 +68,8 @@ class TMesh : public TEntity {
         OBDMaterial *material;
 
 		glm::mat4 modelMatrix;
+
+        bool cullable;
         
         GLuint materialID;
         GLuint textureID;

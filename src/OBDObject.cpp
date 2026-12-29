@@ -12,6 +12,9 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
 		glslMesh *tmp = new glslMesh();
 		tmp->VAO = it->second->VAO;
 		tmp->num_indices = it->second->ibo->size();
+		tmp->hasBounds = true;
+		tmp->aabbMin = it->second->aabbMin;
+		tmp->aabbMax = it->second->aabbMax;
 
 		OBDMaterial *tempMat = new OBDMaterial(mtl, it->second->defaultMaterialName);
 		ownedMaterials.push_back(tempMat);

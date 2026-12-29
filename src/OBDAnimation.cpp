@@ -20,6 +20,9 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 		glslMesh *tmp = new glslMesh();
 		tmp -> VAO = o->at(i)->getResource()->begin()->second->VAO;
 		tmp -> num_indices = o->at(i)->getResource()->begin()->second->ibo->size();
+		tmp -> hasBounds = true;
+		tmp -> aabbMin = o->at(i)->getResource()->begin()->second->aabbMin;
+		tmp -> aabbMax = o->at(i)->getResource()->begin()->second->aabbMax;
 
         OBDMesh *tempMesh = new OBDMesh(tmp, material);
 		tempMesh -> setMaterialName(m -> getResource()->begin()->first);

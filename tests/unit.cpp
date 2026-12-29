@@ -3,6 +3,9 @@
 #include "OBDEngine.h"
 #include "OBDParticleSystem.h"
 #include "Graphics/TCubemapTexture.h"
+#include "Graphics/Frustum.h"
+
+#include <random>
 
 #include "check.h"
 #include "fake/gl.h"
@@ -411,6 +414,84 @@ static void materialUploads() {
 	s.end();
 }
 
+// ---- Frustum culling -------------------------------------------------------------------------------
+
+// Against points of the box: if one of them is visible, the box is not outside
+static void frustumBoxes() {
+	std::mt19937 random(1);
+	auto number = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(random); };
+	auto vector = [&](float r) { return glm::vec3(number(-r, r), number(-r, r), number(-r, r)); };
+	int outside = 0, visible = 0, missed = 0;
+	for (int i = 0; i < 20000; i++) {
+		glm::mat4 p = i % 2 ? glm::perspective(glm::radians(number(20, 120)), number(0.5, 2), 0.1f, 100.f) : glm::ortho(-9.f, 9.f, -5.f, 5.f, 0.1f, 100.f);
+		glm::mat4 m = glm::translate(glm::mat4(1), vector(30));
+		m = glm::rotate(m, number(0, 6), glm::normalize(vector(1) + glm::vec3(0, 2, 0)));
+		m = glm::scale(m, glm::vec3(number(0.1, 5), number(0.1, 5), number(-5, -0.1)));
+		glm::mat4 mvp = p * glm::lookAt(vector(10), vector(10), glm::vec3(0, 1, 0)) * m;
+		glm::vec3 a = vector(2), b = a + glm::abs(vector(4));
+
+		bool seen = false;
+		for (int k = 0; k < 343 && !seen; k++) {
+			glm::vec4 c = mvp * glm::vec4(glm::mix(a, b, glm::vec3(k % 7, k / 7 % 7, k / 49) / 6.f), 1);
+			seen = glm::all(glm::lessThanEqual(glm::abs(glm::vec3(c)), glm::vec3(c.w)));
+		}
+		bool culled = isOutsideFrustum(mvp, a, b);
+		CHECK(!(seen && culled));
+		outside += culled;
+		visible += seen;
+		missed += !seen && !culled;
+	}
+	CHECK(outside > 2000 && visible > 2000); // Both cases were tested
+	CHECK(missed < outside / 4); // Conservative, but useful
+
+	glm::mat4 p = glm::perspective(1.f, 1.f, 0.1f, 100.f);
+	CHECK(!isOutsideFrustum(p, glm::vec3(-500), glm::vec3(500))); // Around the camera
+	CHECK(!isOutsideFrustum(p, glm::vec3(-1, 0, -5), glm::vec3(1, 0, -4))); // Flat
+	CHECK(isOutsideFrustum(p, glm::vec3(-1, -1, 1), glm::vec3(1, 1, 2))); // Behind
+	CHECK(isOutsideFrustum(p, glm::vec3(-1, -1, -120), glm::vec3(1, 1, -110))); // Too far
+}
+
+static void culling() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDObject *o = s.engine->createObject(n, 7, "data/cube.obj", true);
+	OBDTerrain *t = s.engine->createTerrain("data/height.png", 0, 1, 1);
+	OBDAnimation *a = s.engine->createAnimation({"data/m.obj", "data/m.obj"}, "data/m.mtl", true);
+	a->updateFrame();
+	OBDSceneNode *own = s.engine->createShaderedSceneNode(n, "own", VERTEX, FRAGMENT);
+	OBDObject *swapped = s.engine->createObject(own, 8, "data/cube.obj", true);
+	CHECK(s.engine->getFrustumCulling());
+	CHECK(s.draw() == 6);
+
+	// Everything is behind the camera now. With its own shader it is always drawn
+	s.camera->setTargetPosition(glm::vec3(10, 10, 10));
+	s.camera->setCameraPosition(glm::vec3(5, 50, 5));
+	s.camera->setTargetPosition(glm::vec3(5, 100, 6));
+	CHECK(s.draw() == 2);
+	swapped->setActive(false);
+	CHECK(s.draw() == 0);
+	CHECK(gl_light_amount == 1);
+
+	o->getMesh("cube")->getMeshEntity()->setCullable(false);
+	CHECK(s.draw() == 1);
+	o->getMesh("cube")->getMeshEntity()->setCullable(true);
+	s.engine->setFrustumCulling(false);
+	CHECK(s.draw() == 4);
+	s.engine->setFrustumCulling(true);
+
+	// The parent moves it into the view
+	n->translate(glm::vec3(5, 80, 5.6));
+	CHECK(s.draw() == 2);
+
+	delete swapped;
+	delete own;
+	delete a;
+	delete t;
+	delete o;
+	delete n;
+	s.end();
+}
+
 // ---- Resources -----------------------------------------------------------------------------------
 
 static void asyncLoads() {
@@ -453,7 +534,7 @@ int main(int argc, char **argv) {
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
 		{"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs},
-		{"lights", lights}, {"materialUploads", materialUploads}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
+		{"lights", lights}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"asyncLoads", asyncLoads}, {"failedLoads", failedLoads},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

@@ -310,6 +310,14 @@ void OBDEngine::setWindowSize(i32 w, i32 h) {
 	TEntity::cache.setScreenSize(glm::vec2(w, h));
 }
 
+void OBDEngine::setFrustumCulling(bool f) {
+	TEntity::cache.setFrustumCulling(f);
+}
+
+bool OBDEngine::getFrustumCulling() {
+	return TEntity::cache.getFrustumCulling();
+}
+
 void OBDEngine::setClearColor(OBDColor c) {
 	glClearColor(c.r, c.g, c.b, c.a);
 }
