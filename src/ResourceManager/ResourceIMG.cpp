@@ -4,11 +4,12 @@
 #include <stb_image/stb_image.h>
 
 ResourceIMG::ResourceIMG() {
+	resource = nullptr;
 	glTextureSet = false;
 }
 
 ResourceIMG::~ResourceIMG() {
-
+	ResourceIMG::release();
 }
 
 void ResourceIMG::load(const char *path) {
@@ -26,6 +27,9 @@ void ResourceIMG::load(const char *path) {
 void ResourceIMG::release() {
     stbi_image_free(resource);
 	resource = nullptr;
+
+	if (glTextureSet) glDeleteTextures(1, &textureID);
+	glTextureSet = false;
 }
 
 void ResourceIMG::setGLTexture(){

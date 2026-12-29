@@ -6,6 +6,8 @@ TCache::TCache() {
     }
     lights = new std::vector<glslLight>();
 	matrixStack.push(glm::mat4(1.0f));
+	lightsID = 0;
+	lightsUsers = 0;
 }
 
 TCache::~TCache() {
@@ -40,13 +42,24 @@ std::vector<GLuint> TCache::generateAllIDs(GLuint programID) {
 	paramIDs[OBDEnums::OpenGLIDs::SAMPLER_SPECULAR] = glGetUniformLocation(programID, "textureSpecular");
 	paramIDs[OBDEnums::OpenGLIDs::SAMPLER_ALPHA] = glGetUniformLocation(programID, "textureAlpha");
 
-	// Lights
-	glGenBuffers(1, &lightsID);
-	glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
-	glBufferData(GL_UNIFORM_BUFFER, sizeof(glslLight) * MAX_LIGHTS, 0, GL_DYNAMIC_DRAW);
-	glBindBuffer(GL_UNIFORM_BUFFER, 0);
+	// Lights, in a single buffer for every program
+	if (lightsUsers == 0) {
+		glGenBuffers(1, &lightsID);
+		glBindBuffer(GL_UNIFORM_BUFFER, lightsID);
+		glBufferData(GL_UNIFORM_BUFFER, sizeof(glslLight) * MAX_LIGHTS, 0, GL_DYNAMIC_DRAW);
+		glBindBuffer(GL_UNIFORM_BUFFER, 0);
+	}
+	lightsUsers++;
 
     return std::vector<GLuint>(paramIDs, paramIDs + OBDEnums::OpenGLIDs::PARAMS);
+}
+
+void TCache::releaseLightsBuffer() {
+	lightsUsers--;
+	if (lightsUsers == 0) {
+		glDeleteBuffers(1, &lightsID);
+		lightsID = 0;
+	}
 }
 
 void TCache::setAllIDs(std::vector<GLuint> v) {

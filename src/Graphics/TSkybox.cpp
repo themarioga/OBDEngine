@@ -54,7 +54,9 @@ TSkybox::TSkybox(GLuint p, TCubemapTexture* t) : TEntity() {
 }
 
 TSkybox::~TSkybox() {
-
+	glDeleteBuffers(1, &vbo_cube_vertices);
+	glDeleteBuffers(1, &ibo_cube_indices);
+	glDeleteVertexArrays(1, &VAO);
 }
 
 void TSkybox::beginDraw() {

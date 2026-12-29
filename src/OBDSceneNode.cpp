@@ -13,7 +13,19 @@ OBDSceneNode::OBDSceneNode(OBDSceneNode* parent) : OBDEntity(parent) {
 }
 
 OBDSceneNode::~OBDSceneNode() {
+	// The entities created under this node may outlive it
+	for (std::vector<OBDEntity*>::iterator i = dependents.begin(); i != dependents.end(); ++i) {
+		(*i)->parent = nullptr;
+	}
+	dependents.clear();
+}
 
+void OBDSceneNode::registerDependent(OBDEntity *e) {
+	dependents.push_back(e);
+}
+
+void OBDSceneNode::unregisterDependent(OBDEntity *e) {
+	dependents.erase(std::remove(dependents.begin(), dependents.end(), e), dependents.end());
 }
 
 void OBDSceneNode::addChild(OBDEntity *e) {

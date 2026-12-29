@@ -22,7 +22,7 @@ class OBDEntity {
 		 * @brief Destroy the OBDEntity object
 		 * 
 		 */
-		~OBDEntity();
+		virtual ~OBDEntity();
 
         /**
          * @brief translate towards the paramter point
@@ -123,6 +123,9 @@ class OBDEntity {
          */
         virtual TNode *getLastNode();
 	protected:
+		// Clears the parent of its dependents when it is destroyed
+		friend class OBDSceneNode;
+
 		/**
 		 * @brief Construct a new OBDEntity object
 		 * 

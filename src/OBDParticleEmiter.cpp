@@ -3,11 +3,23 @@
 OBDParticleEmiter::OBDParticleEmiter() {
     type = ParticleEmiterType::Point;
     active = true;
+
+    direction = glm::vec3(0);
+    maxStartSize = glm::vec2(0);
+    minStartSize = glm::vec2(0);
+    maxAngle = 0;
+    maxLifeTime = 0;
+    minLifeTime = 0;
+    maxParticlesPerSecond = 0;
+    minParticlesPerSecond = 0;
+    maxStartColor = nullptr;
+    minStartColor = nullptr;
 }
 
 OBDParticleEmiter::~OBDParticleEmiter() {
+    // Both can be the same color
+    if (minStartColor != maxStartColor) delete minStartColor;
     delete maxStartColor;
-    delete minStartColor;
 }
 
 void OBDParticleEmiter::emit(i32 now, i32 lastCall, std::vector<TParticle*> particles) {
@@ -91,10 +103,12 @@ void OBDParticleEmiter::setMinParticlesPerSecond(i32 newMinParticlesPerSecond) {
 }
 
 void OBDParticleEmiter::setMaxStartColor(OBDColor* newMaxStartColor) {
+    if (maxStartColor != newMaxStartColor && maxStartColor != minStartColor) delete maxStartColor;
     maxStartColor = newMaxStartColor;
 }
 
 void OBDParticleEmiter::setMinStartColor(OBDColor* newMinStartColor) {
+    if (minStartColor != newMinStartColor && minStartColor != maxStartColor) delete minStartColor;
     minStartColor = newMinStartColor;
 }
 

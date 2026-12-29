@@ -26,20 +26,22 @@ class TNode {
         TNode(TEntity*, TNode*);
 
         /**
-         * @brief Destroy the TNode object
+         * @brief Destroy the TNode object and its entity. Its children are not destroyed, only
+         * detached: every node must be deleted by whoever created it.
          * 
          */
         ~TNode();
 
         /**
-         * @brief add a child to this node's children list.
+         * @brief add a child to this node's children list, detaching it from its previous parent.
+         * This node does not take ownership of the child.
          * 
          * @param TNode new child
          */
         void addChild(TNode*);
 
         /**
-         * @brief delete a child from this node's children list.
+         * @brief detach a child from this node. The child is not destroyed.
          * 
          * @param TNode node to remove.
          */
@@ -52,14 +54,14 @@ class TNode {
         void draw();
 
         /**
-         * @brief Give this node a new entity
+         * @brief Give this node a new entity, destroying the previous one.
          * 
          * @param TEntity new entity
          */
         void setEntity(TEntity*);
 
         /**
-         * @brief remove this node's entity
+         * @brief destroy this node's entity
          */
         void removeEntity();
 
@@ -87,8 +89,8 @@ class TNode {
         bool getActive();
 
         /**
-         * @brief Set this node's parent.
-         * @param node 
+         * @brief Move this node under a new parent.
+         * @param node new parent, or nullptr to detach this node.
          */
         void setParent(TNode *);
 

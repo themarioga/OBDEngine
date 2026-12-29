@@ -6,6 +6,9 @@
 
 class Resource {
     public:
+        // Resources are deleted through Resource pointers by the ResourceManager
+        virtual ~Resource() {}
+
         virtual void load(const char *path) = 0;
         virtual void release() = 0;
 

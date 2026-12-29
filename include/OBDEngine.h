@@ -350,6 +350,12 @@ class OBDEngine {
 
         std::map<std::string, OBDShaderProgram*> shaderPrograms;
 
+        // Programs created by the engine, which owns them even if their name was already registered
+        std::vector<OBDShaderProgram*> ownedPrograms;
+
+        // Shader swapper nodes, owned by the engine
+        std::vector<TNode*> shaderNodes;
+
 		glm::vec4 viewport;
 
         i32 windowWidth;

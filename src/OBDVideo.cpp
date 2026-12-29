@@ -120,7 +120,7 @@ OBDVideo::~OBDVideo(){
 	if (data->pFrame) av_frame_free(&data->pFrame);
 	
 	// Close the codecs
-	if (data->pCodecCtx) avcodec_close(data->pCodecCtx);
+	if (data->pCodecCtx) avcodec_free_context(&data->pCodecCtx);
 	if (data->pCodecCtxOrig) avcodec_close(data->pCodecCtxOrig);
 
 	// Close the video file

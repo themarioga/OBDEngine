@@ -45,14 +45,12 @@ TBillboard::TBillboard(GLuint programID, glm::vec3 p, glm::vec2 s) : TEntity() {
         (void*)0            
     );
 
-    glGenBuffers(1, &VBO);
-
 	glBindVertexArray(0);
 }
 
 TBillboard::~TBillboard() {
 	glDeleteBuffers(1, &VBO);
-	glDeleteBuffers(1, &VAO);
+	glDeleteVertexArrays(1, &VAO);
 }
 
 void TBillboard::beginDraw() {

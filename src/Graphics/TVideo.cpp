@@ -61,8 +61,8 @@ TVideo::TVideo(GLuint pID, VideoData *d){
 
 TVideo::~TVideo(){
 	glDeleteBuffers(1, &vert_buf);
-	glDeleteBuffers(1, &uv_buf);
 	glDeleteBuffers(1, &elem_buf);
+	glDeleteVertexArrays(1, &VAO);
 	glDeleteTextures(1, &frame_tex);
 }
 

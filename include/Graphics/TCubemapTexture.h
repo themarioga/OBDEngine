@@ -15,7 +15,7 @@ class TCubemapTexture {
         TCubemapTexture(std::vector<ResourceIMG *>);
 
         /**
-         * @brief Destroy the TCubemapTexture object. Memory is not actually cleared here, but on the resourceIMG.
+         * @brief Destroy the TCubemapTexture object. Frees the OpenGL texture; the images belong to their ResourceIMG.
          * 
          */
         ~TCubemapTexture();

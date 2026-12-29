@@ -33,15 +33,22 @@ OBDEntity::OBDEntity(OBDSceneNode *p) {
 	scaleNode = new TNode(new TTransform(), translationNode);
 
 	parent = p;
+    p -> registerDependent(this);
     p -> addChild(this);
 
 	refreshModelMatrix(parent_model_matrix);
 }
 
 OBDEntity::~OBDEntity() {
-	delete rotationNode;
-	rotationNode=nullptr;
+	if (parent != nullptr) parent -> unregisterDependent(this);
 	parent = nullptr;
+
+	delete scaleNode;
+	delete translationNode;
+	delete rotationNode;
+	scaleNode = nullptr;
+	translationNode = nullptr;
+	rotationNode = nullptr;
 }
 
 void OBDEntity::refreshModelMatrix(glm::mat4 parent) {

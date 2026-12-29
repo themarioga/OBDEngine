@@ -2,6 +2,7 @@
 
 OBDTexture::OBDTexture(OBDEnums::TextureTypes t, ResourceIMG* i) {
 	type = t;
+	owners = 0;
 	img = i;
 	img->setGLTexture();
 }

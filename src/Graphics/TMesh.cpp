@@ -22,7 +22,9 @@ TMesh::TMesh(glslMesh *r, OBDMaterial *m) : TEntity() {
 }
 
 TMesh::~TMesh() {
-	
+	// The VAO is not ours: it belongs to whoever created the glslMesh
+	glDeleteBuffers(1, &materialID);
+	glDeleteBuffers(1, &textureID);
 }
 
 void TMesh::beginDraw() { 

@@ -35,6 +35,7 @@ TCubemapTexture::TCubemapTexture(std::vector<ResourceIMG *> textures) {
 }
 
 TCubemapTexture::~TCubemapTexture() {
+	glDeleteTextures(1, &textureID);
 }
 
 GLuint TCubemapTexture::getTextureID() {

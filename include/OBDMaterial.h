@@ -111,6 +111,9 @@ class OBDMaterial {
         glslMaterial *material;
 		glslTexture *activeTextures;
 
+		// Every texture that has been set, also the replaced ones, so they can be set again
+		std::vector<OBDTexture*> ownedTextures;
+
 		OBDTexture* diffuseTextureMap;
 		OBDTexture* ambientOclusionsTextureMap;
 		OBDTexture* specularTextureMap;

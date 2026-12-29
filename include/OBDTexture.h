@@ -34,6 +34,10 @@ class OBDTexture {
 		 */
 		ResourceIMG *getTexture();
 	private:
+		// Materials that own this texture: the last one to be destroyed deletes it
+		friend class OBDMaterial;
+		i32 owners;
+
 		OBDEnums::TextureTypes type;
 		ResourceIMG *img;
 };

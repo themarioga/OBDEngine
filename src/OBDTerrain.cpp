@@ -54,6 +54,13 @@ OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32
 }
 
 OBDTerrain::~OBDTerrain() {
+	delete terrainNode;
+	terrainNode = nullptr;
+
+	glDeleteBuffers(1, &vboid);
+	glDeleteBuffers(1, &iboid);
+	glDeleteVertexArrays(1, &mesh->VAO);
+
 	delete terrain;
 	delete octree;
 	delete mesh;

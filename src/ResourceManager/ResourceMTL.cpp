@@ -8,10 +8,7 @@ ResourceMTL::ResourceMTL() {
 }
 
 ResourceMTL::~ResourceMTL() {
-	for (std::map<std::string, ResourceMaterial*>::iterator it = materialArray->begin(); it != materialArray->end(); ++it) {
-		delete it->second;
-	}
-	materialArray->clear();
+	ResourceMTL::release();
     delete materialArray;
 	materialArray = nullptr;
 }
@@ -50,11 +47,15 @@ void ResourceMTL::load(const char *path) {
         if (curMat.map_Ks != "") tempMat -> specularTextureMap = ret+curMat.map_Ks;
         if (curMat.map_d != "") tempMat -> alphaTextureMap = ret+curMat.map_d;
         
-        materialArray->insert(std::pair<std::string, ResourceMaterial*>(curMat.name, tempMat));
+        // Only the first material with a given name is kept
+        if (!materialArray->insert(std::pair<std::string, ResourceMaterial*>(curMat.name, tempMat)).second) delete tempMat;
     }
 }
 
 void ResourceMTL::release() {
+	for (std::map<std::string, ResourceMaterial*>::iterator it = materialArray->begin(); it != materialArray->end(); ++it) {
+		delete it->second;
+	}
     materialArray->clear();
 }
 

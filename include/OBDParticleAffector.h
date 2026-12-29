@@ -31,7 +31,7 @@ class OBDParticleAffector {
          * @brief OBDParticleAffector destructor.
          * 
          */
-        ~OBDParticleAffector();
+        virtual ~OBDParticleAffector();
 
         /**
          * @brief This method change the different parameters of the particles that are passed by parameter depending of the type of the OBDParticleAffector.

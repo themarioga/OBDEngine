@@ -14,25 +14,30 @@ TNode::TNode(TEntity *t) {
 
 TNode::TNode(TEntity *t, TNode *p) {
     entity = t;
-    parent = p;
-    parent -> addChild(this);
+    parent = nullptr;
     active = true;
+    p -> addChild(this);
 }
 
 TNode::~TNode() {
     if (entity != nullptr) delete entity;
     if (parent != nullptr) parent -> removeChild(this);
+    // Children are owned by whoever created them: just detach them.
     for (i32 i = 0; i < children.size(); i++) {
-        delete children[i];
+        children[i] -> parent = nullptr;
     }
 }
 
 void TNode::addChild(TNode *c) {
+    // A node hangs from a single parent
+    if (c -> parent != nullptr) c -> parent -> removeChild(c);
     children.push_back(c);
+    c -> parent = this;
 }
 
 void TNode::removeChild(TNode *c) {
     children.erase(std::remove(children.begin(), children.end(), c), children.end());
+    if (c -> parent == this) c -> parent = nullptr;
 }
 
 void TNode::draw() {
@@ -45,11 +50,14 @@ void TNode::draw() {
 }
 
 void TNode::setEntity(TEntity *e) {
-    if (e != nullptr) entity = e;
+    if (e == nullptr || e == entity) return;
+    delete entity;
+    entity = e;
 }
 
 void TNode::removeEntity() {
-    if (entity != nullptr) delete entity;
+    delete entity;
+    entity = nullptr;
 }
 
 TEntity *TNode::getEntity() {
@@ -65,9 +73,8 @@ bool TNode::getActive() {
 }
 
 void TNode::setParent(TNode *p) {
-    if (parent != nullptr) parent -> removeChild(this);
-    
-    parent = p;
+    if (p != nullptr) p -> addChild(this);
+    else if (parent != nullptr) parent -> removeChild(this);
 }
 
 TNode *TNode::getParent() {

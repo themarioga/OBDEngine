@@ -6,63 +6,99 @@
 #include "ResourceGLSL.h"
 #include "ResourceIMG.h"
 
+#include <chrono>
+#include <memory>
+
 ResourceManager::ResourceManager() {
 	maxThreads = std::thread::hardware_concurrency()-1;
 	std::cout << "Info: Tienes acceso a " << maxThreads << " hilos de ejecucion." << std::endl;
-	currentThreads = 0;
     std::string temp[] = {"obj","mtl","json","glsl","bmp","tga","jpg","jpeg","png"};
     supportedFormats.insert(supportedFormats.end(),temp,std::end(temp));
 }
 
 ResourceManager::~ResourceManager() {
-    //ToDo: recorrer resources y liberarlos
-    resources.clear();
+	// The loads in progress use this object
+	for (std::vector<std::future<void>>::iterator it = tasks.begin(); it != tasks.end(); ++it) {
+		it->wait();
+	}
+	tasks.clear();
+
+	for (std::map<std::string, Resource*>::iterator it = resources.begin(); it != resources.end(); ++it) {
+		delete it->second;
+	}
+	resources.clear();
 }
 
 void ResourceManager::Update() {
-	if (currentThreads < maxThreads && paths.size()){
+	// Discard the finished loads
+	for (std::vector<std::future<void>>::iterator it = tasks.begin(); it != tasks.end();) {
+		if (it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+			std::future<void> task = std::move(*it);
+			it = tasks.erase(it);
+			task.get();
+		} else {
+			++it;
+		}
+	}
+
+	if ((i32) tasks.size() < maxThreads && paths.size()){
 		std::string path = paths.front();
-		std::thread([=](){
+		paths.pop();
+		tasks.push_back(std::async(std::launch::async, [this, path](){
 			load(path);
 			//std::cout << "Se ha cargado asincronamente: " << path << std::endl;
-			currentThreads--;
-		}).detach();
-		paths.pop();
-		currentThreads++;
+		}));
 	}
 }
 
 void ResourceManager::load(std::string path) {
-	if (resources.find(path) != resources.end()) return;
+	{
+		std::unique_lock<std::mutex> lock(mutex);
+		loaded.wait(lock, [&](){ return loading.find(path) == loading.end(); });
+		if (resources.find(path) != resources.end()) return;
+		loading.insert(path);
+	}
+
+	// Read the file without blocking the other loads
+	Resource *r = nullptr;
+	try {
+		r = createResource(path);
+	} catch (...) {
+		std::lock_guard<std::mutex> lock(mutex);
+		loading.erase(path);
+		loaded.notify_all();
+		throw;
+	}
+
+	std::lock_guard<std::mutex> lock(mutex);
+	resources.insert(std::pair<std::string, Resource*>(path, r));
+	loading.erase(path);
+	loaded.notify_all();
+}
+
+Resource *ResourceManager::createResource(std::string path) {
 	// Parse the name and get the format
     std::size_t found = path.find_last_of(".");
     std::string extension = path.substr(found+1);
+	std::unique_ptr<Resource> r;
 	// Make sure the format is supported
     if (extension.find("obj") != std::string::npos) {
-        Resource *r = new ResourceOBJ();
-        r -> load(path.c_str());
-        resources.insert(std::pair<std::string, Resource*>(path, r));
+        r.reset(new ResourceOBJ());
     } else if (extension.find("mtl") != std::string::npos) {
-        Resource *r = new ResourceMTL();
-        r -> load(path.c_str());
-        resources.insert(std::pair<std::string, Resource*>(path, r));
+        r.reset(new ResourceMTL());
     } else if (extension.find("json") != std::string::npos) {
-        Resource *r = new ResourceJSON();
-        r -> load(path.c_str());
-        resources.insert(std::pair<std::string, Resource*>(path, r));
+        r.reset(new ResourceJSON());
     } else if (extension.find("glsl") != std::string::npos) {
-        Resource *r = new ResourceGLSL();
-        r -> load(path.c_str());
-        resources.insert(std::pair<std::string, Resource*>(path, r));
+        r.reset(new ResourceGLSL());
     } else if (extension.find("bmp") != std::string::npos || extension.find("tga") != std::string::npos || extension.find("jpg") != std::string::npos || extension.find("jpeg") != std::string::npos || extension.find("png") != std::string::npos) {
-        Resource *r = new ResourceIMG();
-        r -> load(path.c_str());
-        resources.insert(std::pair<std::string, Resource*>(path, r));
+        r.reset(new ResourceIMG());
     } else {
 		// Format is not currently supported
         std::cerr << "Error: extension no soportada (" << extension << ") en el archivo '" << path << "'." << std::endl;
         exit(0);
     }
+	r -> load(path.c_str());
+	return r.release();
 }
 
 void ResourceManager::push(std::string path) {
@@ -89,15 +125,14 @@ void ResourceManager::loadResource(std::string path, bool sync) {
 
 Resource *ResourceManager::getResource(std::string path, bool sync) {
 	if (path.find(".") != std::string::npos) {
-		std::map<std::string, Resource*>::iterator it;
-		it = resources.find(path);
-		if (it != resources.end()) {
-			return it -> second;
-		} else {
-			loadResource(path, sync);
-			if (sync) return getResource(path);
-			else return nullptr;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			std::map<std::string, Resource*>::iterator it = resources.find(path);
+			if (it != resources.end()) return it -> second;
 		}
+		loadResource(path, sync);
+		if (sync) return getResource(path);
+		else return nullptr;
 	} else {
         std::cerr << "Error: no se puede leer el archivo " << path << std::endl;
         exit(0);

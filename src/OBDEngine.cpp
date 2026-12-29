@@ -17,11 +17,29 @@ OBDEngine::OBDEngine() {
 }
 
 OBDEngine::~OBDEngine() {
-    //ToDo: revisar destructor
+    // Cameras, lights and the rest of created objects belong to the caller
     cameras.clear();
     lights.clear();
 
+    delete clSceneNode;
+    delete defaultSceneNode;
+
+    for (std::vector<TNode*>::iterator it = shaderNodes.begin(); it != shaderNodes.end(); ++it) {
+        delete *it;
+    }
+    shaderNodes.clear();
+
     delete rootNode;
+
+    // Programs added with registerShaderProgram belong to the caller
+    shaderPrograms.clear();
+    for (std::vector<OBDShaderProgram*>::iterator it = ownedPrograms.begin(); it != ownedPrograms.end(); ++it) {
+        delete *it;
+    }
+    ownedPrograms.clear();
+
+    // Whatever outlives the engine can only be deleted: its resources are gone
+    delete OBDManager;
 }
 
 void OBDEngine::Init(i32 sW, i32 sH) {
@@ -182,6 +200,7 @@ OBDShaderProgram *OBDEngine::createShaderProgram(std::string programName, std::s
 	ResourceGLSL *s1 = (ResourceGLSL*)OBDManager->getResource(vs, true);
 	ResourceGLSL *s2 = (ResourceGLSL*)OBDManager->getResource(fs, true);
 	OBDShaderProgram *p = new OBDShaderProgram(s1, s2);
+	ownedPrograms.push_back(p);
     shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(programName, p));
     return p;
 }
@@ -200,17 +219,21 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(std::string sN, std::string vs,
 	ResourceGLSL *s1 = (ResourceGLSL*)OBDManager->getResource(vs, true);
 	ResourceGLSL *s2 = (ResourceGLSL*)OBDManager->getResource(fs, true);
 	OBDShaderProgram *p = new OBDShaderProgram(s1, s2);
+	ownedPrograms.push_back(p);
     shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(sN, p));
-	return new OBDSceneNode(new TNode(new TShaderSwapper(p->getShaderProgram()), rootNode));
+	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), rootNode);
+	shaderNodes.push_back(t);
+	return new OBDSceneNode(t);
 }
 
 OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string sN, std::string vs, std::string fs) {
 	ResourceGLSL *s1 = (ResourceGLSL*)OBDManager->getResource(vs, true);
 	ResourceGLSL *s2 = (ResourceGLSL*)OBDManager->getResource(fs, true);
 	OBDShaderProgram *p = new OBDShaderProgram(s1, s2);
+	ownedPrograms.push_back(p);
     shaderPrograms.insert(std::pair<std::string, OBDShaderProgram*>(sN, p));
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), pa->getLastNode());
-	pa->addChild(t);
+	shaderNodes.push_back(t);
 	return new OBDSceneNode(t);
 }
 

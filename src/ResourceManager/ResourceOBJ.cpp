@@ -3,15 +3,23 @@
 #include <objloader/OBJ_Loader.h>
 #include <glm/glm.hpp>
 
+static void deleteMesh(ResourceMesh *mesh) {
+	if (mesh->isSetup) {
+		glDeleteBuffers(1, &mesh->VBO);
+		glDeleteBuffers(1, &mesh->IBO);
+		glDeleteVertexArrays(1, &mesh->VAO);
+	}
+	delete mesh->vbo;
+	delete mesh->ibo;
+	delete mesh;
+}
+
 ResourceOBJ::ResourceOBJ() {
 	meshArray = new std::map<std::string, ResourceMesh*>();
 }
 
 ResourceOBJ::~ResourceOBJ() {
-	for (std::map<std::string, ResourceMesh*>::iterator it = meshArray->begin(); it != meshArray->end(); ++it) {
-		delete it->second;
-	}
-	meshArray->clear();
+	ResourceOBJ::release();
     delete meshArray;
 	meshArray = nullptr;
 }
@@ -89,11 +97,15 @@ void ResourceOBJ::load(const char *path) {
         tempMesh->vbo = vbo;
         tempMesh->ibo = new std::vector<u32>(curMesh.Indices.begin(), curMesh.Indices.end());
 
-        meshArray->insert(std::pair<std::string, ResourceMesh*>(curMesh.MeshName, tempMesh));
+        // Only the first mesh with a given name is kept
+        if (!meshArray->insert(std::pair<std::string, ResourceMesh*>(curMesh.MeshName, tempMesh)).second) deleteMesh(tempMesh);
     }
 }
 
 void ResourceOBJ::release() {
+	for (std::map<std::string, ResourceMesh*>::iterator it = meshArray->begin(); it != meshArray->end(); ++it) {
+		deleteMesh(it->second);
+	}
     meshArray->clear();
 }
 

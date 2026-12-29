@@ -74,10 +74,11 @@ OBDMaterial::~OBDMaterial() {
 	material = nullptr;
 	activeTextures = nullptr;
 
-	if (diffuseTextureMap != nullptr) delete diffuseTextureMap;
-	if (ambientOclusionsTextureMap != nullptr) delete ambientOclusionsTextureMap;
-	if (specularTextureMap != nullptr) delete specularTextureMap;
-	if (alphaTextureMap != nullptr) delete alphaTextureMap;
+	for (std::vector<OBDTexture*>::iterator it = ownedTextures.begin(); it != ownedTextures.end(); ++it) {
+		(*it)->owners--;
+		if ((*it)->owners == 0) delete *it;
+	}
+	ownedTextures.clear();
 
 	diffuseTextureMap = nullptr;
 	ambientOclusionsTextureMap = nullptr;
@@ -106,6 +107,11 @@ void OBDMaterial::setSpecularShininess(i32 i) {
 }
 
 void OBDMaterial::setTexture(OBDTexture *p) {
+	if (std::find(ownedTextures.begin(), ownedTextures.end(), p) == ownedTextures.end()) {
+		ownedTextures.push_back(p);
+		p->owners++;
+	}
+
 	switch(p->getType()) {
 		case OBDEnums::TextureTypes::TEXTURE_DIFFUSE:
 			diffuseTextureMap = p;

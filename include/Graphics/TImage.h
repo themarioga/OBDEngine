@@ -54,7 +54,6 @@ class TImage : public TEntity {
 
 		GLuint VAO;
 		GLuint vert_buf;
-		GLuint uv_buf;
 		GLuint elem_buf;
 
 		glm::vec4 position;

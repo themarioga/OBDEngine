@@ -105,6 +105,9 @@ class OBDObject : public OBDEntity {
 
         std::map<std::string, OBDMesh*> *meshes;
         std::map<std::string, OBDMaterial*> *materials;
+
+		// Materials created by this object
+		std::vector<OBDMaterial*> ownedMaterials;
 		
         u32 ID;
 };

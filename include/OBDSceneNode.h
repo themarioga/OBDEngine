@@ -78,7 +78,16 @@ class OBDSceneNode : public OBDEntity {
 		std::vector<u32> getCollisionID(OBDLine);
 
     private:
+		friend class OBDEntity;
+
+		void registerDependent(OBDEntity *);
+
+		void unregisterDependent(OBDEntity *);
+
         std::vector<OBDEntity*> children;
+
+		// Entities whose parent pointer is this node
+		std::vector<OBDEntity*> dependents;
 
 		aabb::Tree octree;
 };

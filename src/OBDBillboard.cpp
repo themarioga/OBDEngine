@@ -1,5 +1,4 @@
 #include "OBDBillboard.h"
-#include "../GraphicEngine/Window.h"
 
 OBDBillboard::OBDBillboard(OBDSceneNode* parent, OBDShaderProgram *sP, glm::vec3 position, glm::vec2 size) {
     billboardNode = new TNode(new TBillboard(sP->getShaderProgram(), position, size));

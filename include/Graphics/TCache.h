@@ -27,6 +27,12 @@ class TCache {
         std::vector<GLuint> generateAllIDs(GLuint);
 
         /**
+         * @brief Stop using the lights buffer, which is shared by every program. The last program to
+         * release it deletes it. Must be called once per call to generateAllIDs.
+         */
+        void releaseLightsBuffer();
+
+        /**
          * @brief Set the All I Ds object
          * 
          * @param a 
@@ -137,6 +143,7 @@ class TCache {
 		glm::vec2 screenSize;
 
 		GLuint lightsID;
+		i32 lightsUsers;
         std::vector<glslLight> *lights;
 };
 

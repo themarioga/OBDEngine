@@ -5,6 +5,11 @@
 
 #include "Resource.h"
 
+#include <condition_variable>
+#include <future>
+#include <mutex>
+#include <set>
+
 class ResourceManager {
     public:
         /**
@@ -13,7 +18,8 @@ class ResourceManager {
          */
         ResourceManager();
         /**
-         * @brief Destroy the Resource Manager object
+         * @brief Destroy the Resource Manager object and every resource it has loaded, waiting for
+         * the asynchronous loads in progress. It needs a live OpenGL context.
          * 
          */
         ~ResourceManager();
@@ -39,10 +45,17 @@ class ResourceManager {
     private:
         /**
          * @brief load the resource indicated with the path only if 
-         * its format is supported
+         * its format is supported. If another thread is already loading it, wait for it.
          * 
          */
         void load(std::string);
+
+        /**
+         * @brief create and load the resource that matches the path's extension
+         *
+         * @return Resource*
+         */
+        Resource *createResource(std::string);
 
         /**
          * @brief pushes a thread to load a resource asynchronously only if the are 
@@ -53,7 +66,13 @@ class ResourceManager {
 
         // Asynchronous loading
 		i32 maxThreads;
-		i32 currentThreads;
+		std::vector<std::future<void>> tasks;
+
+		// Protects resources and loading
+		std::mutex mutex;
+		std::condition_variable loaded;
+		// Paths being loaded right now
+		std::set<std::string> loading;
 
         // Resource types
         std::map<std::string, Resource *> resources;

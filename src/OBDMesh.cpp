@@ -5,16 +5,15 @@ OBDMesh::OBDMesh(glslMesh *m, OBDMaterial *mat) : OBDEntity() {
 	aabbMax = glm::vec4(1,1,1,1);
 
 	mesh = m;
-	material = mat;
 
     meshNode = new TNode(new TMesh(m, mat), scaleNode);
 }
 
 OBDMesh::~OBDMesh() {
+	delete meshNode;
+	meshNode = nullptr;
 	delete mesh;
 	mesh = nullptr;
-	delete material;
-	material = nullptr;
 }
 
 void OBDMesh::refreshBoundingBox() {

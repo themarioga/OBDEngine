@@ -16,7 +16,7 @@ class OBDAnimation : public OBDEntity {
          * @brief Construct a new OBDAnimation object
          * 
          * @param parent parent node
-         * @param objects vector containing all meshes that compose this animation
+         * @param objects vector containing all meshes that compose this animation. The animation takes ownership of the vector.
          * @param material material for all these meshes.
          */
         OBDAnimation(OBDSceneNode* parent, std::vector<ResourceOBJ*> *objects, ResourceMTL *material);

@@ -14,6 +14,7 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
 		tmp->num_indices = it->second->ibo->size();
 
 		OBDMaterial *tempMat = new OBDMaterial(mtl, it->second->defaultMaterialName);
+		ownedMaterials.push_back(tempMat);
 
         OBDMesh *tempMesh = new OBDMesh(tmp, tempMat);
 		tempMesh->setMaterialName(it->second->defaultMaterialName);
@@ -44,14 +45,14 @@ OBDObject::~OBDObject() {
 	delete meshes;
 	meshes = nullptr;
 
-	//ToDo: revisar este destructor
-    /*for (std::map<std::string, OBDMaterial*>::iterator it = materials->begin(); it != materials->end(); ++it) {
-        delete it->second;
-    }*/
-    materials->clear();
-
+	// The map may also hold materials given through setMaterial, which belong to the caller
 	delete materials;
 	materials = nullptr;
+
+	for (std::vector<OBDMaterial*>::iterator it = ownedMaterials.begin(); it != ownedMaterials.end(); ++it) {
+		delete *it;
+	}
+	ownedMaterials.clear();
 	
 	if (parent != nullptr && ID) parent -> removeBoundingBox(ID);
 }
@@ -88,18 +89,22 @@ void OBDObject::setMaterial(std::string s, OBDMaterial *mtl) {
 }
 
 void OBDObject::setMaterials(ResourceMTL *mtl) {
-	//Delete previous materials
-    for (std::map<std::string, OBDMaterial*>::iterator i = materials->begin(); i != materials->end(); ++i) {
-		delete i->second;
-	}
-	meshes->clear();
+	std::vector<OBDMaterial*> previousMaterials;
+	previousMaterials.swap(ownedMaterials);
+	materials->clear();
 
 	//Create new materials
     for (std::map<std::string, OBDMesh*>::iterator it = meshes->begin(); it != meshes->end(); ++it) {
 		OBDMaterial *tempMat = new OBDMaterial(mtl, it->second->getMaterialName());
+		ownedMaterials.push_back(tempMat);
         it->second->setMaterial(tempMat);
-        materials->insert(std::pair<std::string, OBDMaterial*>(it->first, tempMat));
+        materials->insert(std::pair<std::string, OBDMaterial*>(it->second->getMaterialName(), tempMat));
     }
+
+	//Delete previous materials, now that no mesh uses them
+	for (std::vector<OBDMaterial*>::iterator it = previousMaterials.begin(); it != previousMaterials.end(); ++it) {
+		delete *it;
+	}
 }
 
 OBDMesh *OBDObject::getMesh(std::string meshName) {

@@ -90,7 +90,6 @@ class OBDMesh : public OBDEntity {
 		aabb::AABB boundingBox;
 		
         glslMesh *mesh;
-        OBDMaterial *material;
 };
 
 #endif

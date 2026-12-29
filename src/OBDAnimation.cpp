@@ -37,7 +37,19 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 }
 
 OBDAnimation::~OBDAnimation() {
+	for (std::vector<OBDMesh*>::iterator it = frames->begin(); it != frames->end(); ++it) {
+		delete *it;
+	}
+	delete frames;
+	frames = nullptr;
 
+	// Shared by all the frames
+	delete material;
+	material = nullptr;
+
+	// The resources themselves belong to the resource manager
+	delete objects;
+	objects = nullptr;
 }
 
 void OBDAnimation::updateFrame() {

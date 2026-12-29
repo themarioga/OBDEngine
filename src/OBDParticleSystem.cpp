@@ -5,6 +5,7 @@ OBDParticleSystem::OBDParticleSystem(OBDSceneNode* parent, glm::vec3 pos) : OBDE
     particleSystemNode = new TNode(new TParticleSystem()); 
 	parent -> addChild(this);
     position = pos;
+    emiter = nullptr;
 }
 
 OBDParticleSystem::~OBDParticleSystem() {
@@ -13,10 +14,13 @@ OBDParticleSystem::~OBDParticleSystem() {
     }
     affectors.clear();
     delete emiter;
+    emiter = nullptr;
+    delete particleSystemNode;
+    particleSystemNode = nullptr;
 }
 
 void OBDParticleSystem::setEmiter(OBDParticleEmiter* newEmiter) {
-    delete emiter;
+    if (emiter != newEmiter) delete emiter;
     emiter = newEmiter;
 }
 
@@ -36,7 +40,7 @@ void OBDParticleSystem::createPointEmitter(glm::vec3 direction, i32 particlesPer
     for (i32 i = 0; i < particlesPerSecond; i ++) {
         particles.push_back(new TParticle(startColor, startColor, lifeTime, 0, position, direction, direction, startSize, startSize));
     }
-    emiter = new OBDParticleEmiter();
-    TParticleSystem* aux = (TParticleSystem*)particleSystemNode;
+    setEmiter(new OBDParticleEmiter());
+    TParticleSystem* aux = (TParticleSystem*)(particleSystemNode -> getEntity());
     aux -> setParticles(particles);
 }
