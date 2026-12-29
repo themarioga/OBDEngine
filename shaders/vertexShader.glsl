@@ -20,10 +20,12 @@ uniform mat4 V;
 uniform mat4 P;
 
 void main(){
-	vec4 viewPosition = V * (instanceModel * vec4(vertexPosition, 1));
-	vertexPosition_out = vec3(viewPosition);
-	vertexNormal_out = normalize(vertexNormal * vertexNormal); //ToDo: revisar
-	normalizedVertexPosition_out = normalize(-vertexPosition_out);
+	// Position and normal in the space of the world, like the lights and the camera
+	vec4 worldPosition = instanceModel * vec4(vertexPosition, 1);
+	vec4 viewPosition = V * worldPosition;
+	vertexPosition_out = vec3(worldPosition);
+	vertexNormal_out = normalize(transpose(inverse(mat3(instanceModel))) * vertexNormal);
+	normalizedVertexPosition_out = normalize(-vec3(viewPosition));
 	
 	// UV of the vertex. No special space for this one.
 	vertexUV_out = vertexUV;

@@ -5,10 +5,12 @@ int main() {
 	Example example("Terrain", "Click: put a crate on the ground");
 	OBDEngine *engine = example.engine;
 	OBDLight *light = example.createLight();
+	light->setPosition(glm::vec3(60, 60, 60));
 	example.look(glm::vec3(48, 32, 80), glm::vec3(32, 0, 29));
 
 	// One vertex per pixel and unit, from (0, 0) to (width - 1, height - 1). The height of each one is
-	// (pixel from -1 to 1 + offset) * scale. The last value is the step between pixels: only 1 works well.
+	// (pixel from -1 to 1 + offset) * scale. The last value is the step between pixels:
+	// with 2, only one of every two is used.
 	// getY and getRayCollision expect the terrain at the origin; if you move it, call afterwards
 	// terrain->refreshModelMatrix(glm::mat4(1))
 	OBDTerrain *terrain = engine->createTerrain("data/height.png", 1, 6, 1);

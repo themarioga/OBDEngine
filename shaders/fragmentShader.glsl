@@ -81,31 +81,25 @@ vec3 Phong(myLight light, vec3 surfaceColor, vec3 specularColor) {
     vec3 surfaceToLight = normalize(dist);
     vec3 surfaceToCamera = normalize(cameraPosition - vertexPosition_out);
 
-    // TODO: rafa esto ha cambiado
-	/*
-	if (lights[lightIndex].type == 0) {
-		// Vector luz cuando es puntual
-    		vec3 s = normalize(lights[lightIndex].position - vertexPosition_out);
-	} else {
-		//Vector luz cuando es direccional
-		vec3 s = - lights[lightIndex].position;
-	}*/
+    // Interpolar entre vertices acorta la normal
+    vec3 normal = normalize(vertexNormal_out);
 
 	// COMPONENTE AMBIENTAL
     Ambient = light.intensity.rgb * surfaceColor * light.ambientCoeficient;
   	
     // COMPONENTE DIFUSA
-	float diffuseCoefficient = max(0.0, dot(vertexNormal_out, surfaceToLight));
+	float diffuseCoefficient = max(0.0, dot(normal, surfaceToLight));
     Diffuse = light.intensity.rgb * surfaceColor * diffuseCoefficient;
 
     // COMPONENTE ESPECULAR
 	float specularCoefficient = 0.0;
 	if (diffuseCoefficient > 0.0) {
-		specularCoefficient = pow(max(0.0, dot(surfaceToCamera, reflect(-surfaceToLight, vertexNormal_out))), material.shininess);
+		specularCoefficient = pow(max(0.0, dot(surfaceToCamera, reflect(-surfaceToLight, normal))), material.shininess);
 	}
     Specular = light.intensity.rgb * specularColor * specularCoefficient;
 
 	float attenuation = 1.0 / (1.0 + light.attenuationCoeficient * pow(d, 2)); //Attenuation
+	if (light.type == 1) attenuation = 1.0; // Una luz direccional no tiene distancia
     return Ambient + (Diffuse + Specular) * attenuation;  
 } 
 

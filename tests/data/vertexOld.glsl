@@ -15,11 +15,12 @@ out vec3 normalizedVertexPosition_out;
 // Values that stay constant for the whole mesh.
 uniform mat4 MVP;
 uniform mat4 MV;
+uniform mat4 M;
 
 void main(){
-	vertexPosition_out = vec3(MV * vec4(vertexPosition, 1));
-	vertexNormal_out = normalize(vertexNormal * vertexNormal); //ToDo: revisar
-	normalizedVertexPosition_out = normalize(-vertexPosition_out);
+	vertexPosition_out = vec3(M * vec4(vertexPosition, 1));
+	vertexNormal_out = normalize(transpose(inverse(mat3(M))) * vertexNormal);
+	normalizedVertexPosition_out = normalize(-vec3(MV * vec4(vertexPosition, 1)));
 	
 	// UV of the vertex. No special space for this one.
 	vertexUV_out = vertexUV;

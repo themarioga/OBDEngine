@@ -5,6 +5,7 @@ int main() {
 	Example example("Materials", "SPACE: change the color of the first sphere");
 	OBDEngine *engine = example.engine;
 	OBDLight *light = example.createLight();
+	light->setPosition(glm::vec3(14, 6, 12));
 	example.look(glm::vec3(0, 2.5, 14), glm::vec3(0, 0, 0));
 
 	const char *models[] = {
@@ -46,7 +47,7 @@ int main() {
 	OBDMaterial *specular = objects[6]->getMaterial("crate");
 	specular->setTexture(engine->createTexture(OBDEnums::TEXTURE_SPECULAR, "data/specular.png"));
 	specular->setSpecularColor(OBDColor(1, 1, 1));
-	specular->setSpecularShininess(5);
+	specular->setSpecularShininess(3);
 	// White is transparent. The engine draws these meshes after the opaque ones
 	objects[7]->getMaterial("crate")->setTexture(engine->createTexture(OBDEnums::TEXTURE_ALPHA, "data/holes.png"));
 

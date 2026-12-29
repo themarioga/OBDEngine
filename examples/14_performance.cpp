@@ -8,6 +8,8 @@ int main() {
 	Example example("Performance", "C: skip the meshes out of the view\nS: draw together the meshes with the same material");
 	OBDEngine *engine = example.engine;
 	OBDLight *light = example.createLight();
+	light->setType(OBDEnums::LIGHT_DIRECTIONAL);
+	light->setPosition(glm::vec3(-1, -2, -1.5));
 	glfwSwapInterval(0); // Do not wait for the screen, to measure
 
 	// The resource manager loads each model once: the copies share its geometry

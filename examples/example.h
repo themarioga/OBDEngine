@@ -52,10 +52,10 @@ struct Example {
 		camera->setTargetPosition(to);
 	}
 
-	// A white light, up and to the right of the camera. The caller has to delete it
+	// A white light, up and to the right of the origin. The caller has to delete it
 	OBDLight *createLight() {
 		OBDLight *light = engine->createLight(OBDColor(1, 1, 1, 1), 1, 0.25, 0);
-		light->setPosition(glm::vec3(6, 10, 0));
+		light->setPosition(glm::vec3(8, 14, 16));
 		return light;
 	}
 

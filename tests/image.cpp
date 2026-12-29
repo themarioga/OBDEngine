@@ -49,7 +49,7 @@ static void look(glm::vec3 from, glm::vec3 to) {
 // ---- Scenes ----------------------------------------------------------------------------------------
 
 static void transforms() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	object("data/cube.obj", glm::vec3(-3, 0, 0), glm::vec3(30, 40, 0));
 	object("data/cube.obj", glm::vec3(0, 0, 0), glm::vec3(0, 60, 20), glm::vec3(1.5, 0.5, 1));
 	object("data/cube.obj", glm::vec3(3, 1, -2), glm::vec3(0, 200, 0), glm::vec3(0.7));
@@ -57,7 +57,7 @@ static void transforms() {
 }
 
 static void hierarchy() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	OBDSceneNode *a = engine->createSceneNode();
 	a->rotate(glm::vec3(0, 1, 0), 30);
 	a->translate(glm::vec3(1, 0, 0));
@@ -72,7 +72,7 @@ static void hierarchy() {
 }
 
 static void terrain() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(10, 30, 45));
 	OBDTerrain *t = engine->createTerrain("data/height.png", 0, 3, 1);
 	t->setTexture(engine->createTexture(OBDEnums::TextureTypes::TEXTURE_DIFFUSE, "data/checker.png"));
 	object("data/cube.obj", glm::vec3(16, 5, 16));
@@ -81,7 +81,7 @@ static void terrain() {
 
 // Glass before and after the opaque objects behind it
 static void transparency() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	object("data/cube.obj", glm::vec3(-2, 0, -4));
 	object("data/glass.obj", glm::vec3(-2, 0, 0), glm::vec3(0, 30, 0));
 	object("data/glass.obj", glm::vec3(2, 0, 0), glm::vec3(0, 30, 0));
@@ -101,7 +101,7 @@ static void lights() {
 
 // Every kind of entity, with meshes before, inside and after a node with its own shader
 static void mixed() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	object("data/cube.obj", glm::vec3(-3, 0, 0), glm::vec3(0, 30, 0));
 
 	OBDSceneNode *middle = engine->createSceneNode();
@@ -121,7 +121,7 @@ static void mixed() {
 }
 
 static void orthographic() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	object("data/cube.obj", glm::vec3(-2, 0, 0), glm::vec3(0, 30, 0));
 	object("data/cube.obj", glm::vec3(3.5, 0, -5), glm::vec3(0, 30, 0));
 	camera->setParallelProjection();
@@ -135,7 +135,7 @@ static void orthographic() {
 
 // Many copies around the camera, most of them out of sight, and every material of a group
 static void crowd() {
-	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 20, 0));
 	for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) {
 		if (x == 0 && z == 0) continue;
 		object((x + z) % 2 ? "data/cube.obj" : "data/multi.obj", glm::vec3(4 * x, 0, 4 * z), glm::vec3(20 * z, 15 * x, 0));
@@ -251,7 +251,7 @@ int main(int argc, char **argv) {
 	if (name == "lights") {
 		for (OBDLight *l : sceneLights) delete l;
 		checkLights();
-		light(OBDColor(1, 1, 1, 1), 1, glm::vec3(0, 0, 0));
+		light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	}
 
 	std::string path = "reference/" + name + ".tga";

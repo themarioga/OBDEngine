@@ -1,8 +1,4 @@
 // Point and directional lights. The default shader accepts up to 10 (MAX_LIGHTS) and adds them all.
-//
-// The default shader measures the position of the lights from the camera, not from the origin of the
-// world: x to its right, y up and -z forward. A light at (0, 0, 0) is like a torch in its hand.
-// 12_shaders.cpp has a shader that uses the coordinates of the world.
 #include "example.h"
 
 int main() {
@@ -17,7 +13,7 @@ int main() {
 	lights.push_back(engine->createLight(OBDColor(0.2, 1, 0.2), 1, 0.05, 0.02));
 	lights.push_back(engine->createLight(OBDColor(0.3, 0.3, 1), 1, 0.05, 0.02));
 
-	// The position of a directional light is the direction in which it shines
+	// The position of a directional light is the direction in which it shines. It has no attenuation
 	OBDLight *sun = engine->createLight(OBDColor(1, 1, 1), 0.4, 0.1, 0);
 	sun->setType(OBDEnums::LIGHT_DIRECTIONAL);
 	sun->setPosition(glm::vec3(-1, -1, -1));
@@ -31,10 +27,10 @@ int main() {
 	}
 
 	while (example.running()) {
-		// In circles in front of the camera, between it and the spheres
+		// In circles over the spheres
 		for (int i = 0; i < 3; i++) {
 			f32 angle = example.time + glm::radians(120.0f * i);
-			lights[i]->setPosition(glm::vec3(6 * std::cos(angle), 3 + 3 * std::sin(angle), -9));
+			lights[i]->setPosition(glm::vec3(5 * std::cos(angle), 3, 5 * std::sin(angle)));
 		}
 		for (int i = 0; i < 4; i++) {
 			if (example.pressed(GLFW_KEY_1 + i)) lights[i]->setActive(!lights[i]->getActive());

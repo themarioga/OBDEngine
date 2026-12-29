@@ -32,7 +32,7 @@ int main() {
 	camera->setCameraPosition(glm::vec3(0, 3, 6));
 	camera->setTargetPosition(glm::vec3(0, 0, 0));
 	OBDLight *light = engine->createLight(OBDColor(1, 1, 1, 1), 1, 0.25, 0);
-	light->setPosition(glm::vec3(6, 10, 0));
+	light->setPosition(glm::vec3(4, 7, 8));
 
 	// 5. A model with its materials and textures. The number identifies it: see 08_picking.cpp
 	OBDObject *cube = engine->createObject(1, "data/cube.obj", true);
