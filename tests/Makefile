@@ -12,8 +12,7 @@ ROOT = ..
 B = build
 INCLUDES = -Istubs -I. -I$(ROOT)/include -I$(ROOT)/include/Graphics -I$(ROOT)/include/ResourceManager -I$(ROOT)/extras/include $(addprefix -isystem ,$(DEPS))
 CXXFLAGS = -std=c++11 -g -w -MMD -MP -DGL_GLEXT_PROTOTYPES $(INCLUDES)
-# stb_image is compiled both in the engine and in the terrain library
-LDFLAGS = -Wl,--allow-multiple-definition -pthread
+LDFLAGS = -pthread
 
 SRC = $(wildcard $(ROOT)/src/*.cpp $(ROOT)/src/*/*.cpp) $(wildcard $(ROOT)/extras/lib/ter-terrain/src/*.cpp)
 NAMES = $(patsubst $(ROOT)/%.cpp,%.o,$(SRC))

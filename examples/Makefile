@@ -16,8 +16,7 @@ B = build
 O = $(B)/engine$(if $(VIDEO),-video)
 INCLUDES = -I. -I$(ROOT)/include -I$(ROOT)/include/Graphics -I$(ROOT)/include/ResourceManager -I$(ROOT)/extras/include -I$(AABBTREE) -I$(ROOT)/tests/stubs $(addprefix -isystem ,$(DEPS))
 CXXFLAGS = -std=c++11 -O2 -w -MMD -MP -DGL_GLEXT_PROTOTYPES $(if $(VIDEO),-DUSEVIDEO) $(INCLUDES)
-# stb_image is compiled both in the engine and in the terrain library
-LDFLAGS += -Wl,--allow-multiple-definition -pthread
+LDFLAGS += -pthread
 
 SRC = $(wildcard $(ROOT)/src/*.cpp $(ROOT)/src/*/*.cpp) $(wildcard $(ROOT)/extras/lib/ter-terrain/src/*.cpp)
 ENGINE = $(patsubst $(ROOT)/%.cpp,$(O)/%.o,$(SRC))

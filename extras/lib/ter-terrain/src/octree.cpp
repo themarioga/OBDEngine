@@ -1,4 +1,4 @@
-#include "octree.h"
+#include <ter-terrain/octree.h>
 
 using namespace std;
 

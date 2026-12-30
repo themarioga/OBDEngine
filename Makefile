@@ -24,8 +24,7 @@ INCLUDES = -Iinclude -Iinclude/Graphics -Iinclude/ResourceManager -Iextras/inclu
 # The programs that use the library need the same ones
 DEFINES = -DGL_GLEXT_PROTOTYPES $(if $(VIDEO),-DUSEVIDEO)
 ALL_CXXFLAGS = -std=c++11 -fPIC -w -MMD -MP $(DEFINES) $(INCLUDES) $(CXXFLAGS)
-# stb_image is compiled both in the engine and in the terrain library
-ALL_LDFLAGS = -shared -Wl,-soname,$(SONAME) -Wl,--allow-multiple-definition -Wl,--no-undefined -pthread $(LDFLAGS)
+ALL_LDFLAGS = -shared -Wl,-soname,$(SONAME) -Wl,--no-undefined -pthread $(LDFLAGS)
 
 override SRC = $(wildcard src/*.cpp src/*/*.cpp extras/lib/ter-terrain/src/*.cpp)
 override OBJ = $(SRC:%.cpp=$(O)/%.o)

@@ -1,10 +1,10 @@
-#include "ter-terrain.h"
+#include <ter-terrain/ter-terrain.h>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
-#define STB_IMAGE_IMPLEMENTATION
-#include "stb_image.h"
+// Implemented in ResourceIMG.cpp
+#include <stb_image/stb_image.h>
 
 float ter_util_vec3_module(glm::vec3 p, int Xaxis, int Yaxis, int Zaxis) {
   	return sqrtf(p.x * p.x * Xaxis + p.y * p.y * Yaxis + p.z * p.z * Zaxis);
