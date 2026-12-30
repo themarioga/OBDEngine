@@ -41,10 +41,10 @@ int main() {
 		glm::vec3 position(5 * std::sin(example.time), 0, 0);
 		cube->setPosition(position);
 
-		// Where a point of the world is on the screen, in pixels from the bottom left corner. It uses
+		// Where a point of the world is on the screen, in pixels from the top left corner. It uses
 		// the camera of the last frame, so there is nothing to ask before the first one
-		glm::vec3 screen = engine->getScreenCoordinatesFromWorld(position + glm::vec3(0, 2.2, 0));
-		mark->setPosition(fromPixels(example, screen.x, example.height - screen.y));
+		glm::vec3 screen = engine->getScreenPositionFromWorld(position + glm::vec3(0, 2.2, 0));
+		mark->setPosition(fromPixels(example, screen.x, screen.y));
 		example.draw();
 	}
 

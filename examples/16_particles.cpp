@@ -22,17 +22,17 @@ int main() {
 	// They need their own shader. Everything else is drawn before, so they are created in the last node
 	OBDSceneNode *node = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
 
-	// The simplest emitter: every particle is born with the same values. The direction is in units per
-	// millisecond, and the life in milliseconds
+	// The simplest emitter: every particle is born with the same values. The velocity is in units per
+	// second, and the life in milliseconds
 	OBDParticleSystem *fire = engine->createParticleSystem(node, glm::vec3(-4, 0, 0));
-	fire->createPointEmitter(glm::vec3(0, 0.002, 0), 150, OBDColor(1, 0.7, 0.2, 0.5), 1300, 20, glm::vec2(1.1, 1.1));
+	fire->createEmiter(glm::vec3(0, 2, 0), 150, OBDColor(1, 0.7, 0.2, 0.5), 1300, 20, glm::vec2(1.1, 1.1));
 	// From yellow to a red that is not seen, and smaller and smaller
 	fire->addAffector(new OBDFadeOutAffector(1300, OBDColor(0.9, 0.1, 0, 0)));
 	fire->addAffector(new OBDScaleAffector(glm::vec2(0.3, 0.3)));
 
 	// With all the options: each value is between a minimum and a maximum
 	OBDParticleEmiter *jet = new OBDParticleEmiter();
-	jet->setDirection(glm::vec3(0, 0.0075, 0));
+	jet->setVelocity(glm::vec3(0, 7.5, 0));
 	jet->setMaxAngle(12);
 	jet->setMinParticlesPerSecond(300);
 	jet->setMaxParticlesPerSecond(400);
@@ -49,7 +49,7 @@ int main() {
 
 	// Many flakes from a point that jumps. The ones that already exist do not move with it
 	OBDParticleSystem *snow = engine->createParticleSystem(node, glm::vec3(0, 7, 0));
-	snow->createPointEmitter(glm::vec3(0, -0.0015, 0), 60, OBDColor(1, 1, 1, 0.9), 6000, 25, glm::vec2(0.12, 0.12));
+	snow->createEmiter(glm::vec3(0, -1.5, 0), 60, OBDColor(1, 1, 1, 0.9), 6000, 25, glm::vec2(0.12, 0.12));
 	snow->addAffector(new Wind());
 
 	bool open = true;

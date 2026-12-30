@@ -140,7 +140,7 @@ static void particles() {
 	OBDSceneNode *own = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
 	for (OBDSceneNode *node : {own, engine->getDefaultLayer()}) {
 		OBDParticleSystem *p = engine->createParticleSystem(node, glm::vec3(-4, 0, -4));
-		p->createPointEmitter(glm::vec3(0.004, 0.002, 0.004), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 10, glm::vec2(0.8, 0.8));
+		p->createEmiter(glm::vec3(4, 2, 4), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 10, glm::vec2(0.8, 0.8));
 		p->addAffector(new OBDGravityAffector(glm::vec3(0, -2, 0)));
 		p->addAffector(new OBDFadeOutAffector(1000, OBDColor(1, 0, 0, 0)));
 		for (int i = 0; i < 100; i++) p->update(20);
@@ -190,7 +190,7 @@ static void behindGlass() {
 	bar->setFrontWidth(0.6);
 	OBDSceneNode *fire = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
 	OBDParticleSystem *p = engine->createParticleSystem(fire, glm::vec3(3, 0, -4));
-	p->createPointEmitter(glm::vec3(-0.0015, 0, 0.005), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 1, glm::vec2(0.6, 0.6));
+	p->createEmiter(glm::vec3(-1.5, 0, 5), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 1, glm::vec2(0.6, 0.6));
 	for (int i = 0; i < 100; i++) p->update(20);
 	look(glm::vec3(0, 2, 10), glm::vec3(0, 0, 0));
 }

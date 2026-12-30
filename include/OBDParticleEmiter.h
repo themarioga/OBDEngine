@@ -45,11 +45,17 @@ class OBDParticleEmiter {
         ParticleEmiterType getType();
 
         /**
-         * @brief Get the direction of OBDParticleEmiter.
+         * @brief Get the velocity of the particles when they are born.
          * 
-         * @return glm::vec2 that will be the value of direction variable.
+         * @return glm::vec3 in units per second.
          */
-        glm::vec3 getDirection();
+        glm::vec3 getVelocity();
+
+        /**
+         * @brief The same as getVelocity, but in units per millisecond.
+         * 
+         */
+        __attribute__((deprecated("use getVelocity, in units per second"))) glm::vec3 getDirection();
 
         /**
          * @brief Get the maximum start size of OBDParticleEmiter.
@@ -115,10 +121,17 @@ class OBDParticleEmiter {
         OBDColor* getMinStartColor();
 
         /**
-         * @brief Set the value of the direction variable.
+         * @brief Set the velocity of the particles when they are born, in units per second, as in the affectors. Inside
+         * the engine, TParticle keeps it in units per millisecond.
          * 
          */
-        void setDirection(glm::vec3);
+        void setVelocity(glm::vec3);
+
+        /**
+         * @brief The same as setVelocity, but in units per millisecond.
+         * 
+         */
+        __attribute__((deprecated("use setVelocity, in units per second"))) void setDirection(glm::vec3);
 
         /**
          * @brief Set the value of the maxStartSize variable.
@@ -186,8 +199,8 @@ class OBDParticleEmiter {
         //Type of the OBDParticleEmiter.
         ParticleEmiterType type;
 
-        //Direction of the OBDParticleEmiter.
-        glm::vec3 direction;
+        //Velocity of the particles when they are born, in units per second.
+        glm::vec3 velocity;
 
         //Maximum start size of the OBDParticleEmiter.
         glm::vec2 maxStartSize;

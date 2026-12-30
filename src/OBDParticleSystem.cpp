@@ -37,9 +37,13 @@ void OBDParticleSystem::clearAffectors() {
 }
 
 void OBDParticleSystem::createPointEmitter(glm::vec3 direction, i32 particlesPerSecond, OBDColor startColor, i32 lifeTime, i32 maxAngleDegrees, glm::vec2 startSize) {
+    createEmiter(direction * 1000.0f, particlesPerSecond, startColor, lifeTime, maxAngleDegrees, startSize);
+}
+
+void OBDParticleSystem::createEmiter(glm::vec3 velocity, i32 particlesPerSecond, OBDColor startColor, i32 lifeTime, i32 maxAngleDegrees, glm::vec2 startSize) {
     OBDParticleEmiter *e = new OBDParticleEmiter();
     OBDColor *color = new OBDColor(startColor);
-    e -> setDirection(direction);
+    e -> setVelocity(velocity);
     e -> setMinParticlesPerSecond(particlesPerSecond);
     e -> setMaxParticlesPerSecond(particlesPerSecond);
     e -> setMinStartColor(color);

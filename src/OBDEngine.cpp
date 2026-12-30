@@ -372,8 +372,16 @@ glm::vec3 OBDEngine::getWorldCoordinatesFromScreen(glm::vec3 screen) {
     return glm::unProject(screen, *TEntity::cache.getViewMatrix(), *TEntity::cache.getProjectionMatrix(), viewport);
 }
  
+glm::vec3 OBDEngine::getScreenPositionFromWorld(glm::vec3 world) {
+    glm::vec3 screen = glm::project(world, *TEntity::cache.getViewMatrix(), *TEntity::cache.getProjectionMatrix(), viewport);
+    screen.y = windowHeight - screen.y; //Invert y
+    return screen;
+}
+
 glm::vec3 OBDEngine::getScreenCoordinatesFromWorld(glm::vec3 world) {
-    return glm::project(world, *TEntity::cache.getViewMatrix(), *TEntity::cache.getProjectionMatrix(), viewport);
+    glm::vec3 screen = getScreenPositionFromWorld(world);
+    screen.y = windowHeight - screen.y;
+    return screen;
 }
 
 OBDLine OBDEngine::getRaycastFromScreenCoordinates(glm::vec2 screen) {

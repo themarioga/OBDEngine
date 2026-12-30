@@ -177,8 +177,8 @@ static void particles() {
 	p->addAffector(new Affector());
 	p->clearAffectors();
 	p->addAffector(new Affector());
-	p->createPointEmitter();
-	p->createPointEmitter();
+	p->createEmiter();
+	p->createEmiter();
 	OBDParticleEmiter *e = new OBDParticleEmiter();
 	OBDColor *shared = new OBDColor(1, 1, 1, 1);
 	e->setMaxStartColor(shared);
@@ -2388,7 +2388,7 @@ static void particleLife() {
 	CHECK(p->getParticleAmount() == 0 && s.draw() == 0);
 
 	// 10 per second that live for one second, 2 units per second upwards
-	p->createPointEmitter(glm::vec3(0, 0.002, 0), 10, OBDColor(1, 0.5, 0, 1), 1000, 0, glm::vec2(1, 1));
+	p->createEmiter(glm::vec3(0, 2, 0), 10, OBDColor(1, 0.5, 0, 1), 1000, 0, glm::vec2(1, 1));
 	p->update(500);
 	CHECK(p->getParticleAmount() == 5 && s.draw() == 1);
 	// Spread over the time: born every 100 ms
@@ -2426,7 +2426,7 @@ static void particleLife() {
 
 	// Values between the minimum and the maximum, inside the cone
 	e->setActive(true);
-	e->setDirection(glm::vec3(0.003, 0, 0));
+	e->setVelocity(glm::vec3(3, 0, 0));
 	e->setMaxAngle(30);
 	e->setMinLifeTime(5000);
 	e->setMaxLifeTime(9000);
@@ -2535,6 +2535,39 @@ static void materialDefaults() {
 	s.end();
 }
 
+// The functions with other units do the same as the new ones
+static void oldUnits() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDParticleSystem *systems[2];
+	Spy *spies[2];
+	for (int i = 0; i < 2; i++) {
+		systems[i] = s.engine->createParticleSystem(n, glm::vec3(0));
+		systems[i]->addAffector(spies[i] = new Spy());
+		if (i == 0) systems[i]->createEmiter(glm::vec3(1, 2, 3), 10, OBDColor(1, 1, 1, 1), 1000, 0, glm::vec2(1));
+		else systems[i]->createPointEmitter(glm::vec3(0.001, 0.002, 0.003), 10, OBDColor(1, 1, 1, 1), 1000, 0, glm::vec2(1));
+		systems[i]->update(500);
+	}
+	CHECK(spies[0]->last.size() == 5 && spies[1]->last.size() == 5);
+	for (int i = 0; i < 5; i++) CHECK(glm::distance(spies[0]->last[i]->getPosition(), spies[1]->last[i]->getPosition()) < 1e-5);
+	OBDParticleEmiter e;
+	e.setDirection(glm::vec3(0, 0.5, 0));
+	CHECK(glm::distance(e.getVelocity(), glm::vec3(0, 500, 0)) < 1e-3 && glm::distance(e.getDirection(), glm::vec3(0, 0.5, 0)) < 1e-6);
+
+	s.engine->setWindowSize(200, 100);
+	s.draw();
+	for (glm::vec3 p : {glm::vec3(0), glm::vec3(1, 0.5, -1), glm::vec3(-1, 1, 0)}) {
+		glm::vec3 screen = s.engine->getScreenPositionFromWorld(p), old = s.engine->getScreenCoordinatesFromWorld(p);
+		CHECK(glm::distance(s.engine->getWorldCoordinatesFromScreen(screen), p) < 0.01);
+		CHECK(std::abs(screen.y + old.y - 100) < 1e-3 && screen.x == old.x);
+	}
+	// What is higher in the world is nearer the top
+	CHECK(s.engine->getScreenPositionFromWorld(glm::vec3(0, 1, 0)).y < s.engine->getScreenPositionFromWorld(glm::vec3(0)).y);
+	for (OBDParticleSystem *p : systems) delete p;
+	delete n;
+	s.end();
+}
+
 static void paths() {
 	std::vector<std::pair<std::string, std::string>> all = {
 		{"a.b", "a.b"}, {"./a", "a"}, {"a//b", "a/b"}, {"a/../b", "b"}, {"a/b/../../c", "c"}, {"a/./b/", "a/b"}, {"../a", "../a"},
@@ -2609,7 +2642,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

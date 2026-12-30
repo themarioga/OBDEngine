@@ -161,7 +161,7 @@ class OBDEngine {
 		OBDTerrain *createTerrain(OBDSceneNode*, std::string, f32 y_offset, f32 y_scale, i32 step);
 
         /**
-         * @brief Create a system of particles, without emitter: call its createPointEmitter or setEmiter, and its
+         * @brief Create a system of particles, without emitter: call its createEmiter or setEmiter, and its
          * update in each frame
          * 
          * @param scene node with the shader of the particles. See createShaderedSceneNode
@@ -372,11 +372,19 @@ class OBDEngine {
         glm::vec3 getWorldCoordinatesFromScreen(glm::vec3);
 
         /**
-         * @brief Get Screen Coordinates From World
+         * @brief Where a point of the world is on the screen, in pixels from the top left corner, with the camera of the
+         * last draw. It is the opposite of getWorldCoordinatesFromScreen
+         * 
+         * @return glm::vec3 its z is the depth, from 0 to 1 if it is between the near and the far planes
+         */
+        glm::vec3 getScreenPositionFromWorld(glm::vec3);
+
+        /**
+         * @brief The same, but Y starts at the bottom, unlike in the rest of functions
          * 
          * @return glm::vec3 
          */
-        glm::vec3 getScreenCoordinatesFromWorld(glm::vec3);
+        __attribute__((deprecated("use getScreenPositionFromWorld, with Y from the top"))) glm::vec3 getScreenCoordinatesFromWorld(glm::vec3);
 
         /**
          * @brief Get World Coordinates From Screen

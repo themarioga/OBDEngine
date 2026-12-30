@@ -9,7 +9,7 @@ OBDParticleEmiter::OBDParticleEmiter() {
     type = ParticleEmiterType::Point;
     active = true;
 
-    direction = glm::vec3(0);
+    velocity = glm::vec3(0);
     maxStartSize = glm::vec2(0);
     minStartSize = glm::vec2(0);
     maxAngle = 0;
@@ -42,6 +42,7 @@ void OBDParticleEmiter::emit(i32 now, i32 lastCall, std::vector<TParticle*> &par
     pending -= amount;
 
     // Two vectors perpendicular to the direction, to move away from it
+    const glm::vec3 direction = velocity / 1000.0f; // TParticle uses milliseconds
     const f32 speed = glm::length(direction);
     const glm::vec3 forward = speed > 0 ? direction / speed : glm::vec3(0, 1, 0);
     const glm::vec3 side = glm::normalize(glm::cross(forward, std::abs(forward.x) < 0.9f ? glm::vec3(1, 0, 0) : glm::vec3(0, 1, 0)));
@@ -67,8 +68,12 @@ ParticleEmiterType OBDParticleEmiter::getType() {
     return type;
 }
 
+glm::vec3 OBDParticleEmiter::getVelocity() {
+    return velocity;
+}
+
 glm::vec3 OBDParticleEmiter::getDirection() {
-    return direction;
+    return velocity / 1000.0f;
 }
 
 glm::vec2 OBDParticleEmiter::getMaxStartSize() {
@@ -107,8 +112,12 @@ OBDColor* OBDParticleEmiter::getMinStartColor() {
     return minStartColor;
 }
 
+void OBDParticleEmiter::setVelocity(glm::vec3 newVelocity) {
+    velocity = newVelocity;
+}
+
 void OBDParticleEmiter::setDirection(glm::vec3 newDirection) {
-    direction = newDirection;
+    velocity = newDirection * 1000.0f;
 }
 
 void OBDParticleEmiter::setMaxStartSize(glm::vec2 newMaxStartSize) {
