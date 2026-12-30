@@ -22,14 +22,6 @@ void OBDSceneNode::addChild(TNode *e) {
     scaleNode -> addChild(e);
 }
 
-void OBDSceneNode::refreshModelMatrix(glm::mat4 parent) {
-	OBDEntity::refreshModelMatrix(parent);
-    for (std::vector<OBDEntity*>::iterator i = children.begin(); i != children.end(); ++i) {
-		OBDEntity *temp = *i;
-		temp->refreshModelMatrix(model_matrix);
-	}
-}
-
 // Whether the line touches the box, and how far from its start: from 0 to 1
 static bool touches(const OBDLine &line, const aabb::AABB &box, f32 &distance) {
 	f32 enter = 0, leave = 1;

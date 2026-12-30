@@ -117,7 +117,6 @@ static void parentFirst() {
 	CHECK(s.draw() == 2);
 	delete n;
 	CHECK(s.draw() == 0);
-	o->refreshBoundingBox();
 	delete o;
 	CHECK(s.draw() == 0);
 	s.end();
@@ -394,6 +393,7 @@ static void hierarchy() {
 	OBDObject *o = s.engine->createObject(n, 1, "data/glass.obj", true);
 	auto at = [&](glm::vec3 point, glm::vec3 expected) {
 		s.draw();
+		CHECK(glm::distance(glm::vec3(o->getWorldMatrix() * glm::vec4(point, 1)), expected) < 1e-4);
 		return glm::distance(glm::vec3(glm::make_mat4(gl_log[0].model) * glm::vec4(point, 1)), expected) < 1e-4;
 	};
 	const glm::vec3 center(0), x(1, 0, 0);
@@ -415,6 +415,13 @@ static void hierarchy() {
 	n->setPosition(glm::vec3(10, 0, 0));
 	n->setScale(glm::vec3(3));
 	CHECK(at(center, glm::vec3(10, 15, 0)) && at(x, glm::vec3(4, 15, 0)));
+
+	// Another parent
+	OBDSceneNode *other = s.engine->createSceneNode();
+	other->setPosition(glm::vec3(0, 0, 1));
+	other->addChild(o);
+	CHECK(at(center, glm::vec3(5, 0, 1)) && at(x, glm::vec3(5, 2, 1)));
+	delete other;
 
 	s.engine->setFrustumCulling(true);
 	delete o;

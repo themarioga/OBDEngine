@@ -26,12 +26,6 @@ class OBDObject : public OBDEntity {
          */
         virtual ~OBDObject();
 
-		/**
-		 * @brief 
-		 * 
-		 */
-		void refreshModelMatrix(glm::mat4);
-
         /**
          * @brief Set the Material object
          * 

@@ -35,12 +35,6 @@ class OBDTerrain : public OBDEntity {
 		 */
 		virtual ~OBDTerrain();
 		
-		/**
-		 * @brief update the terrain's model matrix
-		 * 
-		 */
-		void refreshModelMatrix(glm::mat4);
-
         /**
          * @brief Set the glslTexture object
          * 

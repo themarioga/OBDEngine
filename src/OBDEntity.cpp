@@ -6,16 +6,10 @@ OBDEntity::OBDEntity() {
 	node_rotation = glm::vec3(0);
 	node_scale = glm::vec3(1);
 
-	parent_model_matrix = glm::mat4(1.0f);
-	model_matrix = glm::mat4(1.0f);
-	inverse_model_matrix = glm::mat4(1.0f);
-
 	translationNode = new TNode(new TTransform());
 	translationNode -> setOwner(this);
 	rotationNode = new TNode(new TTransform(), translationNode);
 	scaleNode = new TNode(new TTransform(), rotationNode);
-
-	refreshModelMatrix(parent_model_matrix);
 }
 
 OBDEntity::OBDEntity(OBDSceneNode *p) {
@@ -23,18 +17,12 @@ OBDEntity::OBDEntity(OBDSceneNode *p) {
 	node_rotation = glm::vec3(0);
 	node_scale = glm::vec3(1);
 
-	parent_model_matrix = glm::mat4(1.0f);
-	model_matrix = glm::mat4(1.0f);
-	inverse_model_matrix = glm::mat4(1.0f);
-
 	translationNode = new TNode(new TTransform());
 	translationNode -> setOwner(this);
 	rotationNode = new TNode(new TTransform(), translationNode);
 	scaleNode = new TNode(new TTransform(), rotationNode);
 
     p -> addChild(this);
-
-	refreshModelMatrix(parent_model_matrix);
 }
 
 OBDEntity::~OBDEntity() {
@@ -44,18 +32,6 @@ OBDEntity::~OBDEntity() {
 	scaleNode = nullptr;
 	translationNode = nullptr;
 	rotationNode = nullptr;
-}
-
-void OBDEntity::refreshModelMatrix(glm::mat4 parent) {
-	parent_model_matrix = parent;
-	TTransform* t = (TTransform*) translationNode -> getEntity();
-	TTransform* r = (TTransform*) rotationNode -> getEntity();
-	TTransform* s = (TTransform*) scaleNode -> getEntity();
-	model_matrix = parent * t->getMatrix() * r->getMatrix() * s->getMatrix();
-	inverse_model_matrix = glm::inverse(model_matrix);
-}
-
-void OBDEntity::refreshBoundingBox() {
 }
 
 glm::mat4 OBDEntity::getWorldMatrix() {

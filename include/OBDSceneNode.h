@@ -42,12 +42,6 @@ class OBDSceneNode : public OBDEntity {
         void addChild(TNode *);
 
 		/**
-		 * @brief reset this node's model matrix
-		 * 
-		 */
-		void refreshModelMatrix(glm::mat4);
-
-		/**
 		 * @brief The same as getCollisions, but only with the objects that hang directly from this node
 		 * 
 		 * @param line in coordinates of the world
@@ -71,8 +65,6 @@ class OBDSceneNode : public OBDEntity {
 		 */
 		static std::vector<OBDObject*> getCollisions(TNode*, OBDLine);
 
-    private:
-        std::vector<OBDEntity*> children;
 };
 
 #endif

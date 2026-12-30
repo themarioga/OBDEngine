@@ -63,13 +63,6 @@ OBDMaterial *OBDObject::createMaterial(ResourceMTL *mtl, std::string name) {
 	return material;
 }
 
-void OBDObject::refreshModelMatrix(glm::mat4 parent) {
-	OBDEntity::refreshModelMatrix(parent);
-    for (std::map<std::string, OBDMesh*>::iterator i = meshes->begin(); i != meshes->end(); ++i) {
-		i->second->refreshModelMatrix(model_matrix);
-	}
-}
-
 void OBDObject::setMaterial(std::string s, OBDMaterial *mtl) {
 	std::map<std::string, OBDMesh*>::iterator it = meshes->find(s);
 	if (it != meshes->end()) {

@@ -103,17 +103,11 @@ class OBDEntity {
         virtual bool getActive();
 
 		/**
-		 * @brief update this entity's model matrix
+		 * @brief Get the matrix it is drawn with: its transformations and the ones of everything above it
 		 * 
-		 * @param modelMatrix
+		 * @return glm::mat4 
 		 */
-		virtual void refreshModelMatrix(glm::mat4);
-
-		/**
-		 * @brief It does nothing: the boxes are calculated when they are needed
-		 * 
-		 */
-		virtual void refreshBoundingBox();
+		glm::mat4 getWorldMatrix();
 
          /**
          * @brief Get the First Node object
@@ -135,9 +129,6 @@ class OBDEntity {
 		 */
 		OBDEntity();
 
-		// The matrix it is drawn with: its transformations and the ones of everything above it
-		glm::mat4 getWorldMatrix();
-
 		// From parent to child: a vertex is scaled, rotated, moved, and then goes through the parent
         TNode* translationNode;
         TNode* rotationNode;
@@ -146,10 +137,6 @@ class OBDEntity {
         glm::vec3 node_position;
         glm::vec3 node_rotation;
         glm::vec3 node_scale;
-
-		glm::mat4 parent_model_matrix;
-		glm::mat4 model_matrix;
-		glm::mat4 inverse_model_matrix;
 };
 
 #endif

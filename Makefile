@@ -1,6 +1,6 @@
 # Compiles the engine as a shared library and installs it. See README.md
 
-override VERSION = 1.0.0
+override VERSION = 2.0.0
 PREFIX ?= /usr/local
 # To install in a temporary folder, for packages
 DESTDIR ?=

@@ -94,10 +94,6 @@ OBDTerrain::~OBDTerrain() {
 	material = nullptr;
 }
 
-void OBDTerrain::refreshModelMatrix(glm::mat4 parent) {
-	OBDEntity::refreshModelMatrix(parent);
-}
-
 void OBDTerrain::setTexture(OBDTexture* t) {
     TMesh* m = (TMesh*) terrainNode -> getEntity();
     m -> getMaterial() -> setTexture(t);
