@@ -387,6 +387,40 @@ static void movedTerrain() {
 	s.end();
 }
 
+// getY also answers in the four sides of the terrain, which are part of it
+static void terrainBorders() {
+	Scene s;
+	ResourceIMG image;
+	image.load("data/wide.png");
+	const int w = image.getWidth(), h = image.getHeight();
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDTerrain *t = s.engine->createTerrain(n, "data/wide.png", 1, 3, 1);
+	auto check = [&](f32 error) {
+		const glm::mat4 world = entityMatrix(n) * entityMatrix(t);
+		for (int x = 0; x < w; x++) for (int z = 0; z < h; z++) {
+			glm::vec3 p = glm::vec3(world * glm::vec4(x, image.getResource()[z * w + x] / 127.5f * 3, z, 1));
+			f32 y = 0;
+			CHECK(t->getY(p.x, p.z, y) && std::abs(y - p.y) < error);
+		}
+	};
+	check(1e-4);
+	f32 y;
+	CHECK(!t->getY(-0.01, 5, y) && !t->getY(w - 0.99, 5, y) && !t->getY(5, -0.01, y) && !t->getY(5, h - 0.99, y));
+	t->setPosition(glm::vec3(100, 5, -30));
+	t->setScale(glm::vec3(2, 3, 2));
+	check(0.01);
+	for (int angle = 5; angle < 360; angle += 10) {
+		n->setRotation(glm::vec3(0, angle, 0));
+		check(0.01);
+	}
+	// However low it is
+	n->setPosition(glm::vec3(0, -20000, 0));
+	check(0.02);
+	delete t;
+	delete n;
+	s.end();
+}
+
 // A camera without position or target looks towards -Z from the origin
 static void newCamera() {
 	Scene s;
@@ -2171,7 +2205,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> tests = {
 		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
-		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"movedTerrain", movedTerrain}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
+		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"movedTerrain", movedTerrain}, {"terrainBorders", terrainBorders}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},

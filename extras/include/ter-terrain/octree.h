@@ -9,12 +9,6 @@ in the inward normal direction, until the next surface hit. The following web pa
 
 WARNING: to save time and memory, this SDF class references the matrices instead of a local copy, therefore do not change their values once
 the tree structure is built. 
-
-TODO:
--For some reason the code crashes for very big meshes (>500k faces). I suspect it is a stack/heap issue. 
--Need to adjust automatically the values that SDF outputs for visualization (using igl::jet).
--Need to multithread the build() routine and and query() routine. The first is non trivia, but the strategy is to manually split
-the first 8 children into 8 separate threads, and then to unite the output by hand. The query() can be trivially parallelized.   
 */
 
 #pragma once

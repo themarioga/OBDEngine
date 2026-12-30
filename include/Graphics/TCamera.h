@@ -76,7 +76,7 @@ class TCamera : public TEntity {
         /**
          * @brief set the field of view to the angular amount specified as a parameter.
          * 
-         * @param f32 field of view. This is expressed in radians if GLM_FORCE_RADIANS is define or degrees otherwise.
+         * @param f32 vertical field of view, in degrees.
          */
         void setFov(f32);
         
@@ -221,7 +221,7 @@ class TCamera : public TEntity {
         //Projection Type
         OBDEnums::CameraProjection projection;
         
-        // Field of view (fov) is expressed in radians if GLM_FORCE_RADIANS is define or degrees otherwise.
+        // The field of view (fov) is the vertical one, in degrees
         f32 near, far, fov, top, bottom, left, right;
 
         bool following;

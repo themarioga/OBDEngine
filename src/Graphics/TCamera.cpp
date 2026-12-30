@@ -51,7 +51,6 @@ void TCamera::recalculateProjectionMatrix() {
         // Calculate aspect ratio
         f32 width = right - left;
         f32 height = bottom - top;
-        //ToDo: revisar parametro FOV
         pMat = glm::perspective(glm::radians(fov), width / height, near, far);
     } else {
         pMat = glm::ortho(left, right, bottom, top, near, far);

@@ -1,6 +1,7 @@
 #include "OBDTerrain.h"
 
-#define EPSILON 0.0005
+// How far from a point getY looks if there is nothing exactly there
+#define EPSILON 0.0005f
 
 OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32 y_scale, i32 step) : OBDEntity(parent) {
 	//Generate terrainmesh
@@ -119,14 +120,34 @@ f32 OBDTerrain::getY(f32 x, f32 z) {
 }
 
 bool OBDTerrain::getY(f32 x, f32 z, f32 &y) {
+	if (!mesh->hasBounds) return false;
+
+	// From just below the terrain: the further it starts, the less precise it is
+	const glm::mat4 world = getWorldMatrix();
+	f32 bottom = 0;
+	for (int i = 0; i < 8; i++) {
+		glm::vec4 corner(i & 1 ? mesh->aabbMax.x : mesh->aabbMin.x, i & 2 ? mesh->aabbMax.y : mesh->aabbMin.y, i & 4 ? mesh->aabbMax.z : mesh->aabbMin.z, 1);
+		const f32 height = (world * corner).y;
+		if (i == 0 || height < bottom) bottom = height;
+	}
+
 	OBDLine line;
-	line.start = glm::vec3(x+EPSILON, -10000, z+EPSILON); //ToDo: Revisar
-	line.end = glm::vec3(x+EPSILON, 10000, z+EPSILON); //ToDo: Revisar
+	line.start = glm::vec3(x, bottom - 1, z);
+	line.end = line.start + glm::vec3(0, 1, 0);
 
 	glm::vec3 point;
-	if (!getRayCollision(line, point)) return false;
-	y = point.y;
-	return true;
+	bool found = getRayCollision(line, point);
+	if (!found) {
+		// If the terrain is rotated or scaled, the rounding may leave out a point of its border: a bit towards the center
+		const glm::vec3 center = world * glm::vec4(0.5f * (mesh->aabbMin + mesh->aabbMax), 1);
+		const glm::vec3 inwards(center.x - x, 0, center.z - z);
+		if (glm::length(inwards) <= EPSILON) return false;
+		line.start += glm::normalize(inwards) * EPSILON;
+		line.end = line.start + glm::vec3(0, 1, 0);
+		found = getRayCollision(line, point);
+	}
+	if (found) y = point.y;
+	return found;
 }
 
 glm::vec3 OBDTerrain::getRayCollision(OBDLine line) {

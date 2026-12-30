@@ -84,7 +84,7 @@ class OBDCamera {
         /**
          * @brief set a new field of view
          * 
-         * @param fov field of view
+         * @param fov vertical field of view, in degrees
          */
         void setFov(f32 fov);
 
