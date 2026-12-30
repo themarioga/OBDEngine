@@ -103,7 +103,7 @@ class OBDEngine {
         OBDCamera* createCamera(f32 far, f32 fov);
         
         /**
-         * @brief Create a 3d Object 
+         * @brief Create a 3d Object. If its file has no mtllib, it is white: see OBDObject::setMaterials
          * 
          * @param id
          * @param path
@@ -428,6 +428,8 @@ class OBDEngine {
 
         void loadTexture(OBDMaterial *, OBDEnums::TextureTypes, std::string, bool);
         void loadTextures(OBDMaterial *, ResourceMTL *, bool);
+        // The ones that the model asks for, or nullptr if it does not
+        ResourceMTL *getDefaultMaterials(ResourceOBJ *, std::string path);
         void setLoadedTextures();
 
         // Shader swapper nodes, owned by the engine

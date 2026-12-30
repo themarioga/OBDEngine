@@ -16,7 +16,7 @@ class OBDObject : public OBDSelectable {
          * 
          * @param parent 
          * @param obj 
-         * @param mtl 
+         * @param mtl nullptr if there is none: its materials are white
          */
         OBDObject(OBDSceneNode* parent, u32, ResourceOBJ *obj, ResourceMTL *mtl);
 

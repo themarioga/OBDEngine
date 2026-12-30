@@ -1,4 +1,5 @@
 // Prints a summary of what the OBJ loader reads, to be compared with reference/obj.txt
+#include <cmath>
 #include <cstdint>
 
 #include <objloader/OBJ_Loader.h>
@@ -53,6 +54,32 @@ static void checkPolygons() {
 	for (int i = 0; i < 2; i++) CHECK(loader.LoadedMeshes[i].Indices == expected[i]);
 }
 
+static objl::Vector3 area(const objl::Vector3 &a, const objl::Vector3 &b, const objl::Vector3 &c) {
+	return objl::math::CrossV3(b - a, c - a);
+}
+
+// The triangles fill the face, without going out of it: all of them look at the same side, and their areas add up
+static void checkConcave() {
+	objl::Loader loader;
+	CHECK(loader.LoadFile("data/concave.obj") && loader.LoadedMeshes.size() == 8);
+	const double expected[] = {5, 5, 5, 5 * 1.5, 10 * 2 * 0.7 * std::sin(3.14159265 / 5) / 2, 12, 5e-6};
+	for (int i = 0; i < 7; i++) {
+		const objl::Mesh &m = loader.LoadedMeshes[i];
+		objl::Vector3 whole;
+		double sum = 0;
+		auto p = [&](size_t k) { return m.Vertices.at(m.Indices.at(k)).Position; };
+		for (size_t k = 0; k < m.Indices.size(); k += 3) whole = whole + area(p(k), p(k + 1), p(k + 2));
+		for (size_t k = 0; k < m.Indices.size(); k += 3) {
+			objl::Vector3 a = area(p(k), p(k + 1), p(k + 2));
+			CHECK(objl::math::DotV3(a, whole) > 0);
+			sum += objl::math::MagnitudeV3(a) / 2;
+		}
+		CHECK(std::abs(sum - expected[i]) < 0.02 * expected[i]);
+	}
+	// It has no right answer, but it is drawn
+	CHECK(loader.LoadedMeshes[7].Indices.size() == 9);
+}
+
 // Each mesh takes the last usemtl before its faces, also from another group. The one without any has no material
 static void checkMaterials() {
 	struct { const char *path; std::vector<std::string> materials; } files[] = {
@@ -74,6 +101,7 @@ int main() {
 	summary("grid", "build/grid.obj");
 	summary("zeros", "data/zeros.obj"); // 0 and -0 are the same vertex
 	checkPolygons();
+	checkConcave();
 	checkMaterials();
 	checkGrid(250);
 	checkGrid(300); // More than 65536 vertices

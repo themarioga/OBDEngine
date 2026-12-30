@@ -130,9 +130,16 @@ OBDSceneNode* OBDEngine::createSceneNode(OBDSceneNode* layer) {
     return new OBDSceneNode(layer);
 }
 
+ResourceMTL *OBDEngine::getDefaultMaterials(ResourceOBJ *obj, std::string mesh) {
+    const std::string path = obj->getDefaultMaterialPath();
+    if (path != "") return (ResourceMTL*)OBDManager->getResource(path, true);
+    std::cerr << "Aviso: el modelo '" << mesh << "' no tiene mtllib: sus materiales son blancos" << std::endl;
+    return nullptr;
+}
+
 OBDObject* OBDEngine::createObject(u32 id, std::string mesh, bool autoload) {
     ResourceOBJ *obj = (ResourceOBJ*)OBDManager->getResource(mesh, true);
-    ResourceMTL *mtl = (ResourceMTL*)OBDManager->getResource(obj->getDefaultMaterialPath(), true);
+    ResourceMTL *mtl = getDefaultMaterials(obj, mesh);
     std::unique_ptr<OBDObject> tempObject(new OBDObject(defaultSceneNode, id, obj, mtl));
 	if (autoload) loadObjectTexturesFromMTL(tempObject.get(), mtl, true);
     return tempObject.release();
@@ -140,7 +147,7 @@ OBDObject* OBDEngine::createObject(u32 id, std::string mesh, bool autoload) {
 
 OBDObject* OBDEngine::createObject(OBDSceneNode* layer, u32 id, std::string mesh, bool autoload) {
     ResourceOBJ *obj = (ResourceOBJ*)OBDManager->getResource(mesh, true);
-    ResourceMTL *mtl = (ResourceMTL*)OBDManager->getResource(obj->getDefaultMaterialPath(), true);
+    ResourceMTL *mtl = getDefaultMaterials(obj, mesh);
     std::unique_ptr<OBDObject> tempObject(new OBDObject(layer, id, obj, mtl));
 	if (autoload) loadObjectTexturesFromMTL(tempObject.get(), mtl, true);
     return tempObject.release();
@@ -252,6 +259,7 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string s
 
 void OBDEngine::loadObjectTexturesFromMTL(OBDObject *obj, ResourceMTL *mtl, bool sync) {
 	obj->textureLoader = [this, obj, sync](ResourceMTL *other) { loadObjectTexturesFromMTL(obj, other, sync); };
+	if (mtl == nullptr) return;
 	for (std::map<std::string, OBDMaterial*>::iterator it = obj->getMaterials()->begin(); it != obj->getMaterials()->end(); ++it) {
 		loadTextures(it->second, mtl, sync);
 	}

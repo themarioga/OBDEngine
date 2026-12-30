@@ -47,7 +47,10 @@ void ResourceMTL::load(const char *path) {
         if (curMat.map_d != "") tempMat -> alphaTextureMap = ret+curMat.map_d;
         
         // Only the first material with a given name is kept
-        if (!materialArray->insert(std::pair<std::string, ResourceMaterial*>(curMat.name, tempMat)).second) delete tempMat;
+        if (!materialArray->insert(std::pair<std::string, ResourceMaterial*>(curMat.name, tempMat)).second) {
+            std::cerr << "Aviso: el material '" << curMat.name << "' esta repetido en " << path << ": solo se usa el primero" << std::endl;
+            delete tempMat;
+        }
     }
 }
 

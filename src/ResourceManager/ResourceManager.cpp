@@ -8,6 +8,7 @@
 
 #include <chrono>
 #include <memory>
+#include <sstream>
 
 ResourceManager::ResourceManager() {
 	maxThreads = std::thread::hardware_concurrency()-1;
@@ -32,6 +33,22 @@ ResourceManager::~ResourceManager() {
 		delete it->second;
 	}
 	resources.clear();
+}
+
+std::string ResourceManager::normalize(const std::string &path) {
+	const bool absolute = !path.empty() && path[0] == '/';
+	std::vector<std::string> parts;
+	std::stringstream stream(path);
+	for (std::string part; std::getline(stream, part, '/');) {
+		if (part == "" || part == ".") continue;
+		if (part != "..") parts.push_back(part);
+		else if (!parts.empty() && parts.back() != "..") parts.pop_back();
+		else if (!absolute) parts.push_back(part);
+	}
+
+	std::string result = absolute ? "/" : "";
+	for (size_t i = 0; i < parts.size(); i++) result += (i > 0 ? "/" : "") + parts[i];
+	return result;
 }
 
 void ResourceManager::Update() {
@@ -139,6 +156,7 @@ void ResourceManager::push(std::string path) {
 }
 
 void ResourceManager::loadResource(std::string path, bool sync) {
+	path = normalize(path);
 	if (path.find(".") != std::string::npos) {
 		if (sync) {
 			load(path);
@@ -163,12 +181,14 @@ Resource *ResourceManager::getResource(std::string path, bool sync) {
 }
 
 Resource *ResourceManager::getLoadedResource(std::string path) {
+	path = normalize(path);
 	std::lock_guard<std::mutex> lock(mutex);
 	std::map<std::string, Resource*>::iterator it = resources.find(path);
 	return it != resources.end() ? it -> second : nullptr;
 }
 
 std::shared_ptr<void> ResourceManager::reserve(std::string path) {
+	path = normalize(path);
 	std::lock_guard<std::mutex> lock(mutex);
 	std::weak_ptr<void> &r = reserved[path];
 	std::shared_ptr<void> user = r.lock();
@@ -182,6 +202,7 @@ bool ResourceManager::isUsed(const std::string &path, Resource *r) {
 }
 
 bool ResourceManager::releaseResource(std::string path) {
+	path = normalize(path);
 	std::unique_ptr<Resource> released;
 	{
 		std::lock_guard<std::mutex> lock(mutex);

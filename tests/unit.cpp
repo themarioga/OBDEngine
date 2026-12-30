@@ -2493,6 +2493,57 @@ static void materialNames() {
 	s.end();
 }
 
+// The first one keeps the name, and none of them is lost
+static void repeatedNames() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(1, "data/repeated.obj", false);
+	CHECK(o->getMeshAmount() == 4 && s.draw() == 4);
+	CHECK(o->getMaterial("red")->getGLSLMaterial()->diffuseColor == glm::vec4(1, 0, 0, 1));
+	ResourceOBJ *r = (ResourceOBJ*) s.engine->getResourceManager()->getResource("data/repeated.obj", true);
+	std::map<std::string, int> triangles = {{"a", 1}, {"a_2", 3}, {"a_3", 2}, {"a_4", 4}};
+	// This reads the file again
+	for (auto &m : *r->getResource()) CHECK(m.second->name == m.first && m.second->ibo->size() == 3 * triangles.at(m.first));
+	delete o;
+	s.end();
+}
+
+static void withoutMaterials() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(1, "data/nomtl.obj", true);
+	CHECK(s.draw() == 2 && o->getMaterial("red")->getGLSLMaterial()->diffuseColor == glm::vec4(1));
+	// Its textures are loaded when it has some, as in any other object
+	ResourceMTL *mtl = (ResourceMTL*) s.engine->getResourceManager()->getResource("data/m.mtl", true);
+	mtl->getResource()->at("red")->diffuseTextureMap = "data/t.png";
+	o->setMaterials(mtl);
+	CHECK(o->getMaterial("red")->getTexture(DIFFUSE) != nullptr && s.draw() == 2);
+	o->setMaterials(nullptr);
+	CHECK(o->getMaterial("red")->getTexture(DIFFUSE) == nullptr && s.draw() == 2);
+	delete o;
+	s.end();
+}
+
+static void paths() {
+	std::vector<std::pair<std::string, std::string>> all = {
+		{"a.b", "a.b"}, {"./a", "a"}, {"a//b", "a/b"}, {"a/../b", "b"}, {"a/b/../../c", "c"}, {"a/./b/", "a/b"}, {"../a", "../a"},
+		{"a/../../b", "../b"}, {"../../a", "../../a"}, {"/../a", "/a"}, {"//a/b", "/a/b"}, {"..a/b", "..a/b"}, {"", ""},
+	};
+	for (auto &p : all) CHECK(ResourceManager::normalize(p.first) == p.second);
+
+	Scene s;
+	ResourceManager &m = *s.engine->getResourceManager();
+	std::shared_ptr<void> reserved = m.reserve("data/../data/t.png");
+	m.loadResource("data//t.png", false);
+	for (int i = 0; i < 2000 && !m.getLoadedResource("./data/t.png"); i++) {
+		m.Update();
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	Resource *r = m.getLoadedResource("data/t.png");
+	CHECK(r && m.getResource("data/../data/./t.png", true) == r && !m.releaseResource("data/t.png"));
+	reserved.reset();
+	CHECK(m.releaseResource("data/x/../t.png") && !m.getLoadedResource("data/t.png"));
+	s.end();
+}
+
 static void shaderKinds() {
 	ResourceManager m;
 	auto kind = [&](const char *path) { return ((ResourceGLSL*) m.getResource(path, true))->getShaderType(); };
@@ -2545,7 +2596,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

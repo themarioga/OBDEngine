@@ -459,6 +459,10 @@ namespace NAMESPACE
 			// Number for the next mesh of the group, if it uses several materials
 			int meshNumber = 2;
 
+			// Of each face. Here, so they do not ask for memory every time
+			std::vector<unsigned int> iIndices;
+			std::vector<Vertex> vVerts;
+
 			Mesh tempMesh;
 
 			#ifdef OBJL_CONSOLE_OUTPUT
@@ -584,8 +588,8 @@ namespace NAMESPACE
 				// Generate a Face (vertices & indices)
 				if (token == "f")
 				{
-					std::vector<unsigned int> iIndices;
-					std::vector<Vertex> vVerts;
+					iIndices.clear();
+					vVerts.clear();
 
 					// Generate the vertices
 					GenVerticesFromRawOBJ(vVerts, Positions, TCoords, Normals, curline);
@@ -610,24 +614,22 @@ namespace NAMESPACE
 					else 
 					{
 						// Add Vertices
-						unsigned int first = 0, previous = 0;
 						for (int i = 0; i < int(vVerts.size()); i++) {
 							// If it is already there, emplace returns the existing one
 							auto it = VertexIndices.emplace(vVerts[i], (unsigned int)Vertices.size());
 							if (it.second)
 								Vertices.push_back(vVerts[i]);
-							unsigned int current = it.first->second;
+							iIndices.push_back(it.first->second);
+						}
 
-							// A face with more than three corners is a fan of triangles from the first one.
-							// It has to be convex
-							if (i == 0)
-								first = current;
-							else if (i >= 2) {
-								Indices.push_back(first);
-								Indices.push_back(previous);
-								Indices.push_back(current);
+						// A convex face is a fan of triangles from the first corner
+						if (vVerts.size() <= 3 || !DivideConcaveFace(vVerts, iIndices, Indices))
+						{
+							for (int i = 2; i < int(iIndices.size()); i++) {
+								Indices.push_back(iIndices[0]);
+								Indices.push_back(iIndices[i - 1]);
+								Indices.push_back(iIndices[i]);
 							}
-							previous = current;
 						}
 					}
 				}
@@ -1017,6 +1019,90 @@ namespace NAMESPACE
 					oVerts[i].Normal = normal;
 				}
 			}
+		}
+
+		// Twice the area of the triangle a, b, c seen from the normal n, multiplied by the length of n.
+		// It is negative if they turn the other way
+		static double Turn(const Vector3& a, const Vector3& b, const Vector3& c, const double n[3])
+		{
+			const double u[] = {(double)b.X - a.X, (double)b.Y - a.Y, (double)b.Z - a.Z};
+			const double v[] = {(double)c.X - a.X, (double)c.Y - a.Y, (double)c.Z - a.Z};
+			return (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+		}
+
+		// Divide a concave face into triangles, cutting its ears one by one: the convex corners whose
+		// triangle has no other corner inside. If the face is convex, or if it cannot be divided because
+		// it crosses itself, return false without adding anything
+		static bool DivideConcaveFace(const std::vector<Vertex>& corners,
+			const std::vector<unsigned int>& indices,
+			std::vector<unsigned int>& oIndices)
+		{
+			const size_t amount = corners.size();
+
+			// Normal of the whole face, with Newell's method. Its length is twice the area
+			double n[3] = {0, 0, 0};
+			const Vector3& o = corners[0].Position;
+			for (size_t i = 1; i + 1 < amount; i++)
+			{
+				const Vector3 &p = corners[i].Position, &q = corners[i + 1].Position;
+				const double u[] = {(double)p.X - o.X, (double)p.Y - o.Y, (double)p.Z - o.Z};
+				const double v[] = {(double)q.X - o.X, (double)q.Y - o.Y, (double)q.Z - o.Z};
+				n[0] += u[1] * v[2] - u[2] * v[1];
+				n[1] += u[2] * v[0] - u[0] * v[2];
+				n[2] += u[0] * v[1] - u[1] * v[0];
+			}
+			const double margin = 1e-6 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+
+			bool concave = false;
+			for (size_t i = 0; i < amount && !concave; i++)
+				concave = Turn(corners[i].Position, corners[(i + 1) % amount].Position, corners[(i + 2) % amount].Position, n) < -margin;
+			if (!concave)
+				return false;
+
+			std::vector<size_t> left;
+			for (size_t i = 0; i < amount; i++)
+				left.push_back(i);
+			std::vector<unsigned int> triangles;
+			while (left.size() >= 3)
+			{
+				bool cut = false;
+				for (size_t i = 0; i < left.size() && !cut; i++)
+				{
+					const size_t previous = left[(i + left.size() - 1) % left.size()], next = left[(i + 1) % left.size()];
+					const Vector3 &a = corners[previous].Position, &b = corners[left[i]].Position, &c = corners[next].Position;
+					if (Turn(a, b, c, n) <= margin)
+						continue;
+
+					cut = true;
+					for (size_t k = 0; k < left.size() && cut; k++)
+					{
+						const Vector3& p = corners[left[k]].Position;
+						// Also the ones in another corner with the same position, as in a face with a hole
+						if (p == a || p == b || p == c)
+							continue;
+						cut = Turn(a, b, p, n) < 0 || Turn(b, c, p, n) < 0 || Turn(c, a, p, n) < 0;
+					}
+					if (!cut)
+						continue;
+					triangles.push_back(indices[previous]);
+					triangles.push_back(indices[left[i]]);
+					triangles.push_back(indices[next]);
+					left.erase(left.begin() + i);
+				}
+				// Without ears, a corner in the middle of a straight side has no triangle of its own
+				for (size_t i = 0; i < left.size() && !cut; i++)
+				{
+					const Vector3 &a = corners[left[(i + left.size() - 1) % left.size()]].Position, &c = corners[left[(i + 1) % left.size()]].Position;
+					if (std::abs(Turn(a, corners[left[i]].Position, c, n)) > margin)
+						continue;
+					left.erase(left.begin() + i);
+					cut = true;
+				}
+				if (!cut)
+					return false;
+			}
+			oIndices.insert(oIndices.end(), triangles.begin(), triangles.end());
+			return true;
 		}
 
 		// Triangulate a list of vertices into a face by printing

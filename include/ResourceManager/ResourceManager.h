@@ -74,6 +74,14 @@ class ResourceManager {
          * 
          */
         std::shared_ptr<void> reserve(std::string);
+
+        /**
+         * @brief Every function here does this to the paths, so the different ways to write one are the same resource:
+         * remove "." and repeated "/", and each ".." with the folder before it. It does not look at the disk, so
+         * if that folder is a symbolic link the result is another file
+         * 
+         */
+        static std::string normalize(const std::string &path);
     private:
         // With the mutex locked
         bool isUsed(const std::string &path, Resource *);

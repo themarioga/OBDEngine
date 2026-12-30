@@ -55,7 +55,13 @@ OBDMaterial *OBDObject::createMaterial(ResourceMTL *mtl, std::string name) {
 	std::map<std::string, OBDMaterial*>::iterator it = materials->find(name);
 	if (it != materials->end()) return it->second;
 
-	OBDMaterial *material = new OBDMaterial(mtl, name);
+	OBDMaterial *material;
+	if (mtl != nullptr) {
+		material = new OBDMaterial(mtl, name);
+	} else {
+		material = new OBDMaterial();
+		material->setMaterialName(name);
+	}
 	ownedMaterials.push_back(material);
 	materials->insert(std::pair<std::string, OBDMaterial*>(name, material));
 	return material;

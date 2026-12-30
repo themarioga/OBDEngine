@@ -2,6 +2,7 @@
 
 #include <objloader/OBJ_Loader.h>
 #include <glm/glm.hpp>
+#include <set>
 
 static void deleteMesh(ResourceMesh *mesh) {
 	if (mesh->isSetup) {
@@ -35,6 +36,21 @@ void ResourceOBJ::load(const char *path) {
     }
 
     defaultMaterialPath = loader.pathToMaterial;
+
+    // The first mesh with each name keeps it. The rest take the first name_2, name_3... that is free
+    std::set<std::string> names;
+    std::vector<objl::Mesh*> repeated;
+    for (size_t i = 0; i < loader.LoadedMeshes.size(); i++) {
+        if (!names.insert(loader.LoadedMeshes[i].MeshName).second) repeated.push_back(&loader.LoadedMeshes[i]);
+    }
+    std::map<std::string, i32> numbers;
+    for (size_t i = 0; i < repeated.size(); i++) {
+        const std::string name = repeated[i]->MeshName;
+        i32 &number = numbers.insert(std::make_pair(name, 2)).first->second;
+        do {
+            repeated[i]->MeshName = name + "_" + std::to_string(number++);
+        } while (!names.insert(repeated[i]->MeshName).second);
+    }
 
     for (i32 i = 0; i < loader.LoadedMeshes.size(); i++) {
         // Copy one of the loaded meshes to be our current mesh
@@ -99,8 +115,7 @@ void ResourceOBJ::load(const char *path) {
         tempMesh->numValues = tempMesh->vbo->size();
         tempMesh->numIndices = tempMesh->ibo->size();
 
-        // Only the first mesh with a given name is kept
-        if (!meshArray->insert(std::pair<std::string, ResourceMesh*>(curMesh.MeshName, tempMesh)).second) deleteMesh(tempMesh);
+        meshArray->insert(std::pair<std::string, ResourceMesh*>(curMesh.MeshName, tempMesh));
     }
     file = path;
 }
