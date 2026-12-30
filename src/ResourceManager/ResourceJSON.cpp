@@ -19,14 +19,6 @@ void ResourceJSON::release() {
     //Release json?
 }
 
-void ResourceJSON::setIdentifier(const char *i) {
-    identifier = i;
-}
-
-const char *ResourceJSON::getIdentifier() {
-    return identifier;
-}
-
 json *ResourceJSON::getJSON() {
     return &j;
 }

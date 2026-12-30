@@ -182,14 +182,6 @@ void ResourceOBJ::setupMesh(ResourceMesh *mesh) {
 	}
 }
 
-void ResourceOBJ::setIdentifier(const char *i) {
-    identifier = i;
-}
-
-const char *ResourceOBJ::getIdentifier() {
-    return identifier;
-}
-
 std::map<std::string, ResourceMesh*> *ResourceOBJ::getResource() {
 	readGeometry();
 	geometryGiven = true;

@@ -28,17 +28,6 @@ class ResourceGLSL : public Resource {
          */
         void release();
         /**
-         * @brief Set the ID
-         * 
-         */
-        void setIdentifier(const char *);
-        /**
-         * @brief returns the id of the resource
-         * 
-         * @return const char* 
-         */
-        const char *getIdentifier();
-        /**
          * @brief Get the source code of the shader
          * 
          * @return std::string* 

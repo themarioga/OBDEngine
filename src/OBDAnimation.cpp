@@ -60,7 +60,7 @@ OBDAnimation::~OBDAnimation() {
 }
 
 void OBDAnimation::updateFrame() {
-	if (getActive()){
+	if (getActive() && numberOfFrames > 0){
 		// Disable the current frame and enable the next one.
 		frames -> at(currentFrame) -> setActive(false);
 		frames -> at(nextFrame) -> setActive(true);
@@ -73,7 +73,7 @@ void OBDAnimation::updateFrame() {
 }
 
 void OBDAnimation::update(f32 milliseconds) {
-	if (!getActive() || milliseconds <= 0 || framesPerSecond <= 0) return;
+	if (numberOfFrames == 0 || !getActive() || milliseconds <= 0 || framesPerSecond <= 0) return;
 
 	// Whole turns do not change anything
 	pending = std::fmod(pending + milliseconds * framesPerSecond / 1000, (f32) numberOfFrames);
@@ -97,12 +97,14 @@ f32 OBDAnimation::getFramesPerSecond() {
 void OBDAnimation::setActive(bool a){
 	OBDEntity::setActive(a);
 	// When deactivating an animation, reset it.
-	setCurrentFrame(0);
+	if (numberOfFrames > 0) setCurrentFrame(0);
 }
 
 void OBDAnimation::setCurrentFrame(i32 nFrame){
 	// Make sure the desired frame is within the limits.
-	assert(nFrame >= 0 && nFrame < numberOfFrames);
+	if (nFrame < 0 || nFrame >= numberOfFrames) {
+		throw OBDError("la animacion no tiene el fotograma " + std::to_string(nFrame) + ": tiene " + std::to_string(numberOfFrames));
+	}
 	// Deactivate the current frame
 	frames -> at(currentFrame) -> setActive(false);
 	// Jump to the desired frame and nebale it.

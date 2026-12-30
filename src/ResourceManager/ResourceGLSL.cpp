@@ -12,8 +12,12 @@ void ResourceGLSL::load(const char *path) {
     setIdentifier(path);
     std::string file_path(path);
     
-    std::size_t vertexFound = file_path.find("vertex");
-    std::size_t fragmentFound = file_path.find("fragment");
+    // The folders only count if the name of the file does not say it
+    std::string name = file_path.substr(file_path.find_last_of('/') + 1);
+    if (name.find("vertex") == std::string::npos && name.find("fragment") == std::string::npos) name = file_path;
+
+    std::size_t vertexFound = name.find("vertex");
+    std::size_t fragmentFound = name.find("fragment");
 
     if (vertexFound != std::string::npos) {
         type = OBDEnums::ShaderType::VERTEX;
@@ -35,14 +39,6 @@ void ResourceGLSL::load(const char *path) {
 }
 
 void ResourceGLSL::release() {
-}
-
-void ResourceGLSL::setIdentifier(const char *i) {
-    identifier = i;
-}
-
-const char *ResourceGLSL::getIdentifier() {
-    return identifier;
 }
 
 std::string *ResourceGLSL::getShaderCode() {

@@ -46,17 +46,6 @@ class ResourceMTL : public Resource {
          */
         void release();
         /**
-         * @brief Set the ID
-         * 
-         */
-        void setIdentifier(const char *);
-        /**
-         * @brief returns the id of the resource
-         * 
-         * @return const char* 
-         */
-        const char *getIdentifier();
-        /**
          * @brief Get the Resource object
          * 
          * @return std::map<std::string, ResourceMesh*>* mesh Array wth all the data relative to this resource

@@ -57,19 +57,6 @@ class ResourceOBJ : public Resource {
 		void setupMesh(ResourceMesh *mesh);
 
         /**
-         * @brief Set the ID
-         * 
-         */
-        void setIdentifier(const char *);
-
-        /**
-         * @brief returns the id of the resource
-         * 
-         * @return const char* 
-         */
-        const char *getIdentifier();
-
-        /**
          * @brief Get the meshes. The engine only keeps their vertices and indices until they are in the GPU: then,
          * this reads the file again. From this call on, they are kept until the resource is freed
          * 

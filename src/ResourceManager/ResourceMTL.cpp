@@ -58,14 +58,6 @@ void ResourceMTL::release() {
     materialArray->clear();
 }
 
-void ResourceMTL::setIdentifier(const char *i) {
-    identifier = i;
-}
-
-const char *ResourceMTL::getIdentifier() {
-    return identifier;
-}
-
 std::map<std::string, ResourceMaterial*> *ResourceMTL::getResource() {
     return materialArray;
 }

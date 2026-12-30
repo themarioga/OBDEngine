@@ -2480,6 +2480,44 @@ static void particleAffectors() {
 	delete p;
 }
 
+static void materialNames() {
+	Scene s;
+	OBDObject *many = s.engine->createObject(1, "data/manyusemtl.obj", false);
+	CHECK(many->getMesh("only")->getMaterialName() == "red" && s.draw() == 1);
+	OBDObject *o = s.engine->createObject(2, "data/usemtl.obj", false);
+	CHECK(o->getMesh("first")->getMaterialName() == "" && o->getMesh("second")->getMaterialName() == "red");
+	CHECK(o->getMesh("third")->getMaterial() == o->getMaterial("red") && o->getMesh("fourth")->getMaterialName() == "missing");
+	CHECK(s.draw() == 5);
+	delete many;
+	delete o;
+	s.end();
+}
+
+static void shaderKinds() {
+	ResourceManager m;
+	auto kind = [&](const char *path) { return ((ResourceGLSL*) m.getResource(path, true))->getShaderType(); };
+	CHECK(kind(VERTEX) != kind(FRAGMENT));
+	CHECK(kind("data/vertex_shaders/fragment.glsl") == kind(FRAGMENT) && kind("data/vertex/main.glsl") == kind(VERTEX));
+	CHECK(std::string(m.getResource("data/vertex/main.glsl", true)->getIdentifier()) == "data/vertex/main.glsl");
+}
+
+static void wrongNames() {
+	Scene s;
+	CHECK(fails([&]() { s.engine->getRegisteredShaderProgram("none"); }));
+	OBDAnimation *a = s.engine->createAnimation({"data/m.obj", "data/m.obj"}, "data/m.mtl", false);
+	for (int i : {-1, 2}) CHECK(fails([&]() { a->setCurrentFrame(i); }));
+	CHECK(a->getCurrentFrame() == 0 && s.draw() == 1);
+	OBDAnimation *empty = s.engine->createAnimation({}, "data/m.mtl", false);
+	empty->setActive(false);
+	empty->setActive(true);
+	empty->updateFrame();
+	empty->update(1000);
+	CHECK(s.draw() == 1);
+	delete a;
+	delete empty;
+	s.end();
+}
+
 static void failedLoads() {
 	ResourceManager m;
 	for (int i = 0; i < 2; i++) {
@@ -2507,6 +2545,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

@@ -5,6 +5,7 @@
 #include "../OBDEnums.h"
 
 #include <memory>
+#include <string>
 
 class Resource {
     public:
@@ -23,11 +24,14 @@ class Resource {
         virtual void load(const char *path) = 0;
         virtual void release() = 0;
 
-        virtual void setIdentifier(const char *) = 0;
-        virtual const char *getIdentifier() = 0;
-    protected:
-        const char *identifier;
+        /**
+         * @brief The path it was loaded from, unless it is changed. What getIdentifier returns is valid until then
+         * 
+         */
+        void setIdentifier(const char *i) { identifier = i; }
+        const char *getIdentifier() { return identifier.c_str(); }
     private:
+        std::string identifier;
         // One for the resource itself. It can outlive it
         std::shared_ptr<void> users = std::make_shared<bool>();
 };

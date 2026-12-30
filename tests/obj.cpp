@@ -53,6 +53,18 @@ static void checkPolygons() {
 	for (int i = 0; i < 2; i++) CHECK(loader.LoadedMeshes[i].Indices == expected[i]);
 }
 
+// Each mesh takes the last usemtl before its faces, also from another group. The one without any has no material
+static void checkMaterials() {
+	struct { const char *path; std::vector<std::string> materials; } files[] = {
+		{"data/usemtl.obj", {"", "red", "red", "missing"}}, {"data/manyusemtl.obj", {"red"}}
+	};
+	for (auto &f : files) {
+		objl::Loader loader;
+		CHECK(loader.LoadFile(f.path) && loader.LoadedMeshes.size() == f.materials.size());
+		for (size_t i = 0; i < f.materials.size(); i++) CHECK(loader.LoadedMeshes[i].MeshMaterial.name == f.materials[i]);
+	}
+}
+
 int main() {
 	START();
 	summary("m", "data/m.obj");
@@ -62,6 +74,7 @@ int main() {
 	summary("grid", "build/grid.obj");
 	summary("zeros", "data/zeros.obj"); // 0 and -0 are the same vertex
 	checkPolygons();
+	checkMaterials();
 	checkGrid(250);
 	checkGrid(300); // More than 65536 vertices
 	PASS();

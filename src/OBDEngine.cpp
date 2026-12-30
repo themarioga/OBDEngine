@@ -394,6 +394,6 @@ ResourceManager *OBDEngine::getResourceManager() {
 
 OBDShaderProgram *OBDEngine::getRegisteredShaderProgram(std::string sN) {
 	auto it = shaderPrograms.find(sN);
-	assert(it != shaderPrograms.end());
+	if (it == shaderPrograms.end()) throw OBDError("no hay ningun programa de shaders con el nombre '" + sN + "'");
 	return it->second;
 }

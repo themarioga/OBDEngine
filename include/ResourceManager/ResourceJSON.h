@@ -32,17 +32,6 @@ class ResourceJSON : public Resource {
          */
         void release();
         /**
-         * @brief Set the ID
-         * 
-         */
-        void setIdentifier(const char *);
-        /**
-         * @brief returns the id of the resource
-         * 
-         * @return const char* 
-         */
-        const char *getIdentifier();
-        /**
          * @brief returns the JSON file
          * 
          * @return json* json file

@@ -99,14 +99,6 @@ void ResourceIMG::setGLTexture(){
 	}
 }
 
-void ResourceIMG::setIdentifier(const char *i) {
-    identifier = i;
-}
-
-const char *ResourceIMG::getIdentifier() {
-    return identifier;
-}
-
 unsigned char *ResourceIMG::getResource() {
 	readPixels();
 	pixelsGiven = true;

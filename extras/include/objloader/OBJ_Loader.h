@@ -451,7 +451,8 @@ namespace NAMESPACE
 			// Position in Vertices of each different vertex
 			std::unordered_map<Vertex, unsigned int, VertexHash> VertexIndices;
 
-			std::vector<std::string> MeshMatNames;
+			// Material of the faces that come next. It lasts until another one, also in other groups
+			std::string matname;
 
 			bool listening = false;
 			std::string meshname;
@@ -481,7 +482,7 @@ namespace NAMESPACE
 							<< "\t| texcoords > " << TCoords.size()
 							<< "\t| normals > " << Normals.size()
 							<< "\t| triangles > " << (Vertices.size() / 3)
-							<< (!MeshMatNames.empty() ? "\t| material: " + MeshMatNames.back() : "");
+							<< (!matname.empty() ? "\t| material: " + matname : "");
 					}
 				}
 				#endif
@@ -512,6 +513,7 @@ namespace NAMESPACE
 							// Create Mesh
 							tempMesh = Mesh(Vertices, Indices);
 							tempMesh.MeshName = meshname;
+							tempMesh.MeshMaterial.name = matname;
 
 							// Insert Mesh
 							LoadedMeshes.push_back(tempMesh);
@@ -632,8 +634,6 @@ namespace NAMESPACE
 				// Get Mesh Material Name
 				if (token == "usemtl")
 				{
-					MeshMatNames.push_back(algorithm::tail(curline));
-
 					// Create new Mesh, if Material changes within a group
 					if (!Indices.empty() && !Vertices.empty())
 					{
@@ -649,6 +649,7 @@ namespace NAMESPACE
 								if (m.MeshName == tempMesh.MeshName)
 									repeated = true;
 						} while (repeated);
+						tempMesh.MeshMaterial.name = matname;
 
 						// Insert Mesh
 						LoadedMeshes.push_back(tempMesh);
@@ -658,6 +659,7 @@ namespace NAMESPACE
 						VertexIndices.clear();
 						Indices.clear();
 					}
+					matname = algorithm::tail(curline);
 
 					#ifdef OBJL_CONSOLE_OUTPUT
 					outputIndicator = 0;
@@ -705,6 +707,7 @@ namespace NAMESPACE
 				// Create Mesh
 				tempMesh = Mesh(Vertices, Indices);
 				tempMesh.MeshName = meshname;
+				tempMesh.MeshMaterial.name = matname;
 
 				// Insert Mesh
 				LoadedMeshes.push_back(tempMesh);
@@ -712,18 +715,14 @@ namespace NAMESPACE
 
 			file.close();
 
-			// Set Materials for each Mesh
-			for (int i = 0; i < MeshMatNames.size(); i++)
+			// Set Materials for each Mesh. If it is not in the file of materials, it only keeps the name
+			for (auto &m : LoadedMeshes)
 			{
-				std::string matname = MeshMatNames[i];
-
-				// Find corresponding material name in loaded materials
-				// when found copy material variables into mesh material
-				for (int j = 0; j < LoadedMaterials.size(); j++)
+				for (auto &material : LoadedMaterials)
 				{
-					if (LoadedMaterials[j].name == matname)
+					if (material.name == m.MeshMaterial.name)
 					{
-						LoadedMeshes[i].MeshMaterial = LoadedMaterials[j];
+						m.MeshMaterial = material;
 						break;
 					}
 				}
