@@ -29,7 +29,7 @@ Se ejecutan desde esta carpeta, porque las rutas de los datos son relativas. Se 
 | `05_cameras` | Varias cámaras, perspectiva y paralela, campo de visión, cambio de tamaño de la ventana |
 | `06_animation` | Animaciones con un modelo por fotograma |
 | `07_terrain` | Terreno desde un mapa de alturas, altura en un punto y punto bajo el ratón |
-| `08_picking` | Seleccionar objetos con el ratón |
+| `08_picking` | Seleccionar objetos y animaciones con el ratón |
 | `09_skybox` | Cielo con seis imágenes |
 | `10_billboards` | Barras de vida orientadas a la cámara |
 | `11_images` | Imágenes en pantalla y paso de coordenadas del mundo a la pantalla |
@@ -57,7 +57,7 @@ sudo apt install g++ make libglfw3-dev libgl-dev libglm-dev nlohmann-json3-dev \
 - **Shaders propios:** `fragmentShader.glsl` espera la posición y la normal en coordenadas del mundo. Si tienes una copia antigua de `vertexShader.glsl`, actualízala a la vez.
 - **Errores:** si falta un fichero o un shader no compila, el motor lanza `OBDError`. Si no se captura, el programa termina. Las cargas en otro hilo lo lanzan desde `draw()`. Ver `13_resources`.
 - **Transparencias:** `setOpacity` hace translúcido un material. Lo que la usa o tiene textura alfa, las partículas y los `OBDBillboard` se dibujan después de lo opaco, de atrás adelante. Una imagen o un vídeo van encima de lo que hay antes en la escena. Si es tu shader el que hace transparente un objeto, llama a `setTransparent(true)` en su material.
-- **Selección:** la caja de cada objeto lo sigue siempre, y el rayo va en coordenadas del mundo. Ver `08_picking`.
+- **Selección:** la caja de cada objeto lo sigue siempre, la de una animación es la del fotograma que se ve, y el rayo va en coordenadas del mundo. Ver `08_picking`.
 - **Tamaño de la ventana:** cuando cambie, llama a `setWindowSize` con el tamaño en píxeles; las cámaras, las imágenes y el viewport se adaptan. Ver `01_hello`.
 
 ## Datos

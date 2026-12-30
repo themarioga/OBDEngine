@@ -1,7 +1,7 @@
 #ifndef OBDOBJECT_H
 #define OBDOBJECT_H
 
-#include "OBDEntity.h"
+#include "OBDSelectable.h"
 #include "OBDMesh.h"
 #include "OBDSceneNode.h"
 #include "OBDMaterial.h"
@@ -9,7 +9,7 @@
 #include "ResourceManager/ResourceOBJ.h"
 #include "ResourceManager/ResourceMTL.h"
 
-class OBDObject : public OBDEntity {
+class OBDObject : public OBDSelectable {
     public:
         /**
          * @brief Construct a new OBDMesh object
@@ -76,21 +76,13 @@ class OBDObject : public OBDEntity {
 		 * 
 		 * @return aabb::AABB 
 		 */
-		aabb::AABB getBoundingBox();
+		aabb::AABB getBoundingBox() override;
 
-        /**
-         * @brief Get the identifier, that several objects may share
-         * 
-         * @return u32 
-         */
-        u32 getID();
-
-        /**
-         * @brief Change the identifier
-         * 
-         * @param id 0 if it cannot be selected
-         */
-        void setID(u32 id);
+		/**
+		 * @brief Whether it has an identifier and any mesh
+		 * 
+		 */
+		bool isSelectable() override;
 
         /**
          * @brief Get the Mesh Amount object
@@ -115,8 +107,6 @@ class OBDObject : public OBDEntity {
 
 		// Materials created by this object
 		std::vector<OBDMaterial*> ownedMaterials;
-		
-        u32 ID;
 };
 
 #endif

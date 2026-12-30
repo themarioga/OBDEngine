@@ -1,7 +1,7 @@
 #ifndef OBDANIMATION_H
 #define OBDANIMATION_H
 
-#include "OBDEntity.h"
+#include "OBDSelectable.h"
 #include "OBDMesh.h"
 #include "OBDMaterial.h"
 #include "OBDSceneNode.h"
@@ -10,10 +10,10 @@
 
 #include "ResourceManager/ResourceOBJ.h"
 
-class OBDAnimation : public OBDEntity {
+class OBDAnimation : public OBDSelectable {
     public:
         /**
-         * @brief Construct a new OBDAnimation object
+         * @brief Construct a new OBDAnimation object. It cannot be selected until it has an identifier. See setID
          * 
          * @param parent parent node
          * @param objects vector containing all meshes that compose this animation. The animation takes ownership of the vector.
@@ -54,7 +54,7 @@ class OBDAnimation : public OBDEntity {
 		 * @brief Set wether or not this entity is active.
 		 * 
 		 */
-		void setActive(bool);
+		void setActive(bool) override;
 
 		/**
 		 * @brief Set the current frame index. To be used when jumping to a specific frame.
@@ -82,6 +82,20 @@ class OBDAnimation : public OBDEntity {
 		 * @return OBDMaterial* current material.
 		 */
 		OBDMaterial *getMaterial();
+
+		/**
+		 * @brief Get the box that contains the frame that is seen, where it is now, in coordinates of the world. It
+		 * changes with the frames
+		 * 
+		 * @return aabb::AABB 
+		 */
+		aabb::AABB getBoundingBox() override;
+
+		/**
+		 * @brief Whether it has an identifier and any frame
+		 * 
+		 */
+		bool isSelectable() override;
     private:
 		std::vector<ResourceOBJ*> *objects;
 		std::vector<std::shared_ptr<void>> resourceUses;

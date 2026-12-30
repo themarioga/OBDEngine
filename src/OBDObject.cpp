@@ -1,6 +1,6 @@
 #include "OBDObject.h"
 
-OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl) : OBDEntity(p) {
+OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl) : OBDSelectable(p, id) {
 	resourceUse = obj->use();
 	meshes = new std::map<std::string, OBDMesh*>();
 	materials = new std::map<std::string, OBDMaterial*>();
@@ -30,8 +30,6 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
     }
 
 	obj->freeGeometry();
-
-	ID = id;
 }
 
 OBDObject::~OBDObject() {
@@ -127,10 +125,6 @@ aabb::AABB OBDObject::getBoundingBox() {
 	return box;
 }
 
-u32 OBDObject::getID() {
-	return ID;
-}
-
-void OBDObject::setID(u32 id) {
-	ID = id;
+bool OBDObject::isSelectable() {
+	return OBDSelectable::isSelectable() && !meshes->empty();
 }

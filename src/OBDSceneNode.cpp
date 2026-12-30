@@ -1,5 +1,5 @@
 #include "OBDSceneNode.h"
-#include "OBDObject.h"
+#include "OBDSelectable.h"
 
 OBDSceneNode::OBDSceneNode(TNode* parent) : OBDEntity() {
 	parent -> addChild(translationNode);
@@ -39,13 +39,13 @@ static bool touches(const OBDLine &line, const aabb::AABB &box, f32 &distance) {
 	return enter <= leave;
 }
 
-// With the distance to each object, from 0 to 1
-typedef std::vector<std::pair<f32, OBDObject*>> Collisions;
+// With the distance to each one, from 0 to 1
+typedef std::vector<std::pair<f32, OBDSelectable*>> Collisions;
 
 static void addCollision(TNode *node, const OBDLine &line, Collisions &found) {
-	OBDObject *object = dynamic_cast<OBDObject*>(node->getOwner());
+	OBDSelectable *object = dynamic_cast<OBDSelectable*>(node->getOwner());
 	f32 distance;
-	if (object == nullptr || object->getID() == 0 || object->getMeshAmount() == 0) return;
+	if (object == nullptr || !object->isSelectable()) return;
 	if (touches(line, object->getBoundingBox(), distance)) found.push_back(std::make_pair(distance, object));
 }
 
@@ -64,12 +64,12 @@ static bool isHidden(TNode *node) {
 	return false;
 }
 
-static std::vector<OBDObject*> sorted(Collisions &found) {
-	std::stable_sort(found.begin(), found.end(), [](const std::pair<f32, OBDObject*> &a, const std::pair<f32, OBDObject*> &b) {
+static std::vector<OBDSelectable*> sorted(Collisions &found) {
+	std::stable_sort(found.begin(), found.end(), [](const std::pair<f32, OBDSelectable*> &a, const std::pair<f32, OBDSelectable*> &b) {
 		return a.first < b.first;
 	});
 
-	std::vector<OBDObject*> objects;
+	std::vector<OBDSelectable*> objects;
 	for (size_t i = 0; i < found.size(); i++) objects.push_back(found[i].second);
 	return objects;
 }
@@ -83,16 +83,16 @@ std::vector<u32> OBDSceneNode::getCollisionID(OBDLine line) {
 	for (size_t i = 0; i < below.size(); i++) {
 		if (below[i]->getActive()) addCollision(below[i], line, found);
 	}
-	const std::vector<OBDObject*> objects = sorted(found);
+	const std::vector<OBDSelectable*> objects = sorted(found);
 	for (size_t i = 0; i < objects.size(); i++) ids.push_back(objects[i]->getID());
 	return ids;
 }
 
-std::vector<OBDObject*> OBDSceneNode::getCollisions(OBDLine line) {
+std::vector<OBDSelectable*> OBDSceneNode::getCollisions(OBDLine line) {
 	return getCollisions(getFirstNode(), line);
 }
 
-std::vector<OBDObject*> OBDSceneNode::getCollisions(TNode *node, OBDLine line) {
+std::vector<OBDSelectable*> OBDSceneNode::getCollisions(TNode *node, OBDLine line) {
 	Collisions found;
 	if (!isHidden(node)) findCollisions(node, line, found);
 	return sorted(found);

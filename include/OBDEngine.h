@@ -356,13 +356,13 @@ class OBDEngine {
         OBDSceneNode* getDefaultLayer();
 
         /**
-         * @brief Get the objects of the whole scene that a line touches, whatever node they are in. See
+         * @brief Get the objects and animations of the whole scene that a line touches, whatever node they are in. See
          * OBDSceneNode::getCollisions
          * 
          * @param line in coordinates of the world. See getRaycastFromScreenCoordinates
-         * @return the objects, from the closest to the start of the line to the farthest
+         * @return the objects and animations, from the closest to the start of the line to the farthest
          */
-        std::vector<OBDObject*> getCollisions(OBDLine);
+        std::vector<OBDSelectable*> getCollisions(OBDLine);
 
         /**
          * @brief Get World Coordinates From Screen

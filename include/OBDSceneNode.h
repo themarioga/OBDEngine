@@ -5,7 +5,7 @@
 
 #include "Graphics/TTransform.h"
 
-class OBDObject;
+class OBDSelectable;
 
 class OBDSceneNode : public OBDEntity {
     public:
@@ -42,7 +42,7 @@ class OBDSceneNode : public OBDEntity {
         void addChild(TNode *);
 
 		/**
-		 * @brief The same as getCollisions, but only with the objects that hang directly from this node
+		 * @brief The same as getCollisions, but only with what hangs directly from this node
 		 * 
 		 * @param line in coordinates of the world
 		 * @return their identifiers
@@ -50,20 +50,20 @@ class OBDSceneNode : public OBDEntity {
 		std::vector<u32> getCollisionID(OBDLine);
 
 		/**
-		 * @brief Get the objects that hang from this node, or from any node below it, whose box is touched by a line
+		 * @brief Get the objects and animations that hang from this node, or from any node below it, whose box is touched by a line
 		 * between its two ends. The hidden ones, because of themselves or of any node above, and the ones with 0 as
 		 * identifier, are ignored. See also OBDEngine::getCollisions
 		 * 
 		 * @param line in coordinates of the world
-		 * @return the objects, from the closest to the start of the line to the farthest
+		 * @return the objects and animations, from the closest to the start of the line to the farthest
 		 */
-		std::vector<OBDObject*> getCollisions(OBDLine);
+		std::vector<OBDSelectable*> getCollisions(OBDLine);
 
 		/**
 		 * @brief The same, from any node
 		 * 
 		 */
-		static std::vector<OBDObject*> getCollisions(TNode*, OBDLine);
+		static std::vector<OBDSelectable*> getCollisions(TNode*, OBDLine);
 
 };
 

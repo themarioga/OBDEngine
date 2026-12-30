@@ -1,6 +1,6 @@
 #include "OBDAnimation.h"
 
-OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, ResourceMTL *m) : OBDEntity(p) {
+OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, ResourceMTL *m) : OBDSelectable(p, 0) {
 	objects = o;
 
 	frames = new std::vector<OBDMesh*>();
@@ -122,4 +122,16 @@ i32 OBDAnimation::getNumberOfFrames(){
 
 OBDMaterial *OBDAnimation::getMaterial() {
 	return material;
+}
+
+aabb::AABB OBDAnimation::getBoundingBox() {
+	if (frames->empty()) {
+		const glm::vec3 position(getWorldMatrix()[3]);
+		return aabb::AABB(position, position);
+	}
+	return frames->at(currentFrame)->getBoundingBox();
+}
+
+bool OBDAnimation::isSelectable() {
+	return OBDSelectable::isSelectable() && !frames->empty();
 }

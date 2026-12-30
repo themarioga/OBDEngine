@@ -383,8 +383,8 @@ OBDSceneNode* OBDEngine::getDefaultLayer() {
     return defaultSceneNode;
 }
 
-std::vector<OBDObject*> OBDEngine::getCollisions(OBDLine line) {
-    if (rootNode == nullptr) return std::vector<OBDObject*>();
+std::vector<OBDSelectable*> OBDEngine::getCollisions(OBDLine line) {
+    if (rootNode == nullptr) return std::vector<OBDSelectable*>();
     return OBDSceneNode::getCollisions(rootNode, line);
 }
 
