@@ -2522,6 +2522,19 @@ static void withoutMaterials() {
 	s.end();
 }
 
+static void materialDefaults() {
+	Scene s;
+	OBDMaterial *none = s.engine->createMaterial("data/unset.mtl", "plain"), *half = s.engine->createMaterial("data/dissolve.mtl", "plain");
+	OBDMaterial *black = s.engine->createMaterial("data/black.mtl", "plain");
+	CHECK(none->getGLSLMaterial()->ambientColor == glm::vec4(1) && none->getGLSLMaterial()->diffuseColor == glm::vec4(1));
+	CHECK(none->getOpacity() == 1 && !none->isTransparent() && half->getOpacity() == 0.5 && half->isTransparent());
+	CHECK(black->getGLSLMaterial()->ambientColor == glm::vec4(0, 0, 0, 1));
+	delete none;
+	delete half;
+	delete black;
+	s.end();
+}
+
 static void paths() {
 	std::vector<std::pair<std::string, std::string>> all = {
 		{"a.b", "a.b"}, {"./a", "a"}, {"a//b", "a/b"}, {"a/../b", "b"}, {"a/b/../../c", "c"}, {"a/./b/", "a/b"}, {"../a", "../a"},
@@ -2596,7 +2609,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

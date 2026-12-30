@@ -1,0 +1,11 @@
+newmtl checker
+Ka 0 0 0
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 20
+map_Kd checker.png
+
+newmtl plain
+Ka 0 0 0
+Kd 0.9 0.3 0.2
+Ns 20

@@ -30,6 +30,7 @@ OBDMaterial::OBDMaterial(ResourceMTL *m, std::string n) {
 		material->diffuseColor = glm::vec4(it -> second -> diffuseColor, 1);
 		material->specularColor = glm::vec4(it -> second -> specularColor, 1);
 		material->shininess = it -> second -> specularExponent;
+		setOpacity(it -> second -> dissolve);
 
 		activeTextures = new glslTexture();
 

@@ -1,0 +1,10 @@
+newmtl checker
+d 0.5
+map_Kd checker.png
+Ns 20
+
+newmtl plain
+d 0.5
+Kd 0.9 0.3 0.2
+Ns 20
+map_d holes.png

@@ -70,7 +70,7 @@ uniform sampler2D textureSpecular;
 uniform sampler2D textureAlpha;
 
 // FUNCION QUE CALCULA EL MODELO DE REFLEXION DE PHONG
-vec3 Phong(myLight light, vec4 spot, vec3 surfaceColor, vec3 specularColor) {
+vec3 Phong(myLight light, vec4 spot, vec3 ambientColor, vec3 surfaceColor, vec3 specularColor) {
     vec3 Ambient;
     vec3 Diffuse;
     vec3 Specular;
@@ -93,7 +93,7 @@ vec3 Phong(myLight light, vec4 spot, vec3 surfaceColor, vec3 specularColor) {
     vec3 normal = normalize(vertexNormal_out);
 
 	// COMPONENTE AMBIENTAL
-    Ambient = light.intensity.rgb * surfaceColor * light.ambientCoeficient;
+    Ambient = light.intensity.rgb * ambientColor * light.ambientCoeficient;
   	
     // COMPONENTE DIFUSA
 	float diffuseCoefficient = max(0.0, dot(normal, surfaceToLight));
@@ -125,10 +125,10 @@ void main(){
 
 	//Color oclusiones ambientales
     if (tex.haveAmbientOclusionsTexture == 1){
-        surfaceColor = surfaceColor * (texture(textureOclusions, vertexUV_out) * material.ambientColor);
-    } else {
-        surfaceColor = surfaceColor * material.ambientColor;
+        surfaceColor = surfaceColor * texture(textureOclusions, vertexUV_out);
     }
+    // Solo cambia la luz ambiental
+    vec3 ambientColor = surfaceColor.rgb * material.ambientColor.rgb;
 
 	//Color especular
     if (tex.haveSpecularTexture == 1){
@@ -140,8 +140,8 @@ void main(){
     // Output color = addition of all the colors of the texture at the specified UV
     vec4 finalColor = vec4(0,0,0,0);
     for (int i = 0; i < lightAmount; i++){
-        if (i < FIRST_LIGHTS) finalColor.rgb += Phong(lights[i], spots[i], surfaceColor.rgb, specularColor.rgb);
-        else finalColor.rgb += Phong(moreLights[i - FIRST_LIGHTS], moreSpots[i - FIRST_LIGHTS], surfaceColor.rgb, specularColor.rgb);
+        if (i < FIRST_LIGHTS) finalColor.rgb += Phong(lights[i], spots[i], ambientColor, surfaceColor.rgb, specularColor.rgb);
+        else finalColor.rgb += Phong(moreLights[i - FIRST_LIGHTS], moreSpots[i - FIRST_LIGHTS], ambientColor, surfaceColor.rgb, specularColor.rgb);
     }
 
 	if (tex.haveAlphaTexture == 1){

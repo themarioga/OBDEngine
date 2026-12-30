@@ -179,10 +179,11 @@ namespace NAMESPACE
 	{
 		Material()
 		{
-			name;
+			// White and opaque, unless the file says something else
+			Ka = Kd = Vector3(1.0f, 1.0f, 1.0f);
 			Ns = 0.0f;
 			Ni = 0.0f;
-			d = 0.0f;
+			d = 1.0f;
 			illum = 0;
 		}
 

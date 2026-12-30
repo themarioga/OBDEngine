@@ -1,0 +1,6 @@
+newmtl checker
+map_Kd checker.png
+Ns 20
+
+newmtl plain
+Ns 20

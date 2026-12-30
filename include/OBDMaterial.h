@@ -35,7 +35,8 @@ class OBDMaterial {
 		 */
 		void setMaterialName(std::string);
 		/**
-		 * @brief Set the Ambient Color 
+		 * @brief Set the Ambient Color: how much the surface reflects the ambient part of the lights. The rest does not
+		 * depend on it
 		 * 
 		 */
 		void setAmbientColor(OBDColor);
@@ -63,7 +64,7 @@ class OBDMaterial {
 		 * @brief Set how much the object hides what is behind it. Unlike the alpha of the colors, that is not used, it
 		 * works without any texture. If there is an alpha texture, both are multiplied
 		 * 
-		 * @param opacity from 0, invisible, to 1. Initially, 1
+		 * @param opacity from 0, invisible, to 1. Initially, the value d of its file, or 1
 		 */
 		void setOpacity(f32 opacity);
 
