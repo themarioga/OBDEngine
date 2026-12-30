@@ -61,6 +61,7 @@ TSkybox::~TSkybox() {
 
 void TSkybox::beginDraw() {
 	cache.flushMeshes();
+	TCache::OwnProgram own(cache, programID);
 	glDepthMask(GL_FALSE);
 	glDepthFunc(GL_LEQUAL);
 

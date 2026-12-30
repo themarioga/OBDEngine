@@ -1,5 +1,5 @@
 // Draws reference scenes with the real shaders and compares them with reference/*.tga.
-// Usage: image --list | image <scene>[:old] [--update]. Must be run from the folder tests/.
+// Usage: image --list | image <scene>[:old|:plain] [--update]. Must be run from the folder tests/.
 #include "OBDEngine.h"
 #include <stb_image/stb_image.h>
 
@@ -18,6 +18,9 @@ typedef std::vector<unsigned char> Pixels;
 
 // Vertex shader of the default program, and the one of the scene mixed for its own node
 static std::string vertexShader = SHADERS "vertexShader.glsl", ownVertexShader = "data/vertexOld.glsl";
+
+// Whether the billboards, images, skyboxes and particles hang from nodes without their shader
+static bool plainNodes = false;
 
 static OBDEngine *engine;
 static OBDCamera *camera;
@@ -44,6 +47,18 @@ static OBDLight *light(OBDColor color, f32 intensity, glm::vec3 position) {
 static void look(glm::vec3 from, glm::vec3 to) {
 	camera->setCameraPosition(from);
 	camera->setTargetPosition(to);
+}
+
+// Node for the entities that have their own program
+static OBDSceneNode *nodeWith(std::string name, std::string vertex, std::string fragment) {
+	if (!plainNodes) return engine->createShaderedSceneNode(name, vertex, fragment);
+	engine->createShaderProgram(name, vertex, fragment);
+	return engine->createSceneNode();
+}
+
+static OBDParticleSystem *particlesIn(OBDSceneNode *node, glm::vec3 position) {
+	if (!plainNodes) return engine->createParticleSystem(node, position);
+	return engine->createParticleSystem(node, engine->getRegisteredShaderProgram("particles"), position);
 }
 
 // ---- Scenes ----------------------------------------------------------------------------------------
@@ -110,12 +125,12 @@ static void mixed() {
 	object("data/glass.obj", glm::vec3(2, 0, 2), glm::vec3(0, 10, 0));
 	object("data/cube.obj", glm::vec3(3, 0, -1), glm::vec3(0, 60, 0));
 
-	OBDSceneNode *sky = engine->createShaderedSceneNode("sky", SHADERS "vertexShaderSkybox.glsl", SHADERS "fragmentShaderSkybox.glsl");
+	OBDSceneNode *sky = nodeWith("sky", SHADERS "vertexShaderSkybox.glsl", SHADERS "fragmentShaderSkybox.glsl");
 	engine->createSkybox(sky, engine->getRegisteredShaderProgram("sky"), std::vector<std::string>(6, "data/sky.png"));
-	OBDSceneNode *bars = engine->createShaderedSceneNode("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
+	OBDSceneNode *bars = nodeWith("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
 	OBDBillboard *bar = engine->createBillboard(bars, engine->getRegisteredShaderProgram("bars"), glm::vec3(-3, 2, 0), glm::vec2(2, 0.3));
 	bar->setColor(OBDColor(0.2, 0.2, 0.2, 1));
-	OBDSceneNode *hud = engine->createShaderedSceneNode("hud", SHADERS "vertexShaderImageVideo.glsl", SHADERS "fragmentShaderImageVideo.glsl");
+	OBDSceneNode *hud = nodeWith("hud", SHADERS "vertexShaderImageVideo.glsl", SHADERS "fragmentShaderImageVideo.glsl");
 	engine->createImage(hud, engine->getRegisteredShaderProgram("hud"), "data/checker.png")->setPosition(glm::vec3(4, 3, -0.5));
 	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
 }
@@ -137,9 +152,9 @@ static void orthographic() {
 static void particles() {
 	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
 	object("data/cube.obj", glm::vec3(0, 0, 0), glm::vec3(0, 30, 0));
-	OBDSceneNode *own = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
+	OBDSceneNode *own = nodeWith("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
 	for (OBDSceneNode *node : {own, engine->getDefaultLayer()}) {
-		OBDParticleSystem *p = engine->createParticleSystem(node, glm::vec3(-4, 0, -4));
+		OBDParticleSystem *p = node == own ? particlesIn(node, glm::vec3(-4, 0, -4)) : engine->createParticleSystem(node, glm::vec3(-4, 0, -4));
 		p->createEmiter(glm::vec3(4, 2, 4), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 10, glm::vec2(0.8, 0.8));
 		p->addAffector(new OBDGravityAffector(glm::vec3(0, -2, 0)));
 		p->addAffector(new OBDFadeOutAffector(1000, OBDColor(1, 0, 0, 0)));
@@ -182,14 +197,14 @@ static void behindGlass() {
 	object("data/glass.obj", glm::vec3(0, 0, 3), glm::vec3(0), glm::vec3(3, 1.5, 0.1));
 	OBDSceneNode *own = engine->createShaderedSceneNode("own", ownVertexShader, SHADERS "fragmentShader.glsl");
 	object(own, "data/glass.obj", glm::vec3(-2, 0, -2), glm::vec3(0, 45, 0))->getMaterial("glass")->setDiffuseColor(OBDColor(1, 0.3, 0.3, 1));
-	OBDSceneNode *sky = engine->createShaderedSceneNode("sky", SHADERS "vertexShaderSkybox.glsl", SHADERS "fragmentShaderSkybox.glsl");
+	OBDSceneNode *sky = nodeWith("sky", SHADERS "vertexShaderSkybox.glsl", SHADERS "fragmentShaderSkybox.glsl");
 	engine->createSkybox(sky, engine->getRegisteredShaderProgram("sky"), std::vector<std::string>(6, "data/sky.png"));
-	OBDSceneNode *bars = engine->createShaderedSceneNode("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
+	OBDSceneNode *bars = nodeWith("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
 	OBDBillboard *bar = engine->createBillboard(bars, engine->getRegisteredShaderProgram("bars"), glm::vec3(0, 1, 0), glm::vec2(2, 0.4));
 	bar->setColor(OBDColor(0.2, 0.2, 0.2, 1));
 	bar->setFrontWidth(0.6);
-	OBDSceneNode *fire = engine->createShaderedSceneNode("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
-	OBDParticleSystem *p = engine->createParticleSystem(fire, glm::vec3(3, 0, -4));
+	OBDSceneNode *fire = nodeWith("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
+	OBDParticleSystem *p = particlesIn(fire, glm::vec3(3, 0, -4));
 	p->createEmiter(glm::vec3(-1.5, 0, 5), 20, OBDColor(1, 0.6, 0.1, 1), 2000, 1, glm::vec2(0.6, 0.6));
 	for (int i = 0; i < 100; i++) p->update(20);
 	look(glm::vec3(0, 2, 10), glm::vec3(0, 0, 0));
@@ -341,6 +356,7 @@ int main(int argc, char **argv) {
 	std::string name = argv[1];
 	if (name == "--list") {
 		for (auto &s : scenes) printf("%s\n%s:old\n", s.first.c_str(), s.first.c_str());
+		for (std::string name : {"mixed", "particles", "behindGlass"}) printf("%s:plain\n", name.c_str());
 		return 0;
 	}
 	// The same scene with the vertex shader without instances: applications may have copies of it
@@ -348,6 +364,11 @@ int main(int argc, char **argv) {
 	if (name.size() > 4 && name.substr(name.size() - 4) == ":old") {
 		name.resize(name.size() - 4);
 		std::swap(vertexShader, ownVertexShader);
+	}
+	// The same scene without nodes with the shader of each kind of entity
+	if (name.size() > 6 && name.substr(name.size() - 6) == ":plain") {
+		name.resize(name.size() - 6);
+		plainNodes = true;
 	}
 	if (!scenes.count(name)) return 2;
 

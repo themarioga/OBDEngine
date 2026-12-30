@@ -4,7 +4,7 @@
 #include <ter-terrain/ter-terrain.h>
 #include <ter-terrain/octree.h>
 
-#include "OBDEntity.h"
+#include "OBDSelectable.h"
 #include "OBDSceneNode.h"
 #include "OBDTexture.h"
 
@@ -15,7 +15,8 @@
 #include "Graphics/TTransform.h"
 #include "Graphics/TMesh.h"
 
-class OBDTerrain : public OBDEntity {
+// It is not found by the functions getCollisions until it has an identifier: see setID
+class OBDTerrain : public OBDSelectable {
 	public:
 		/**
 		 * @brief Construct a new OBDTerrain object
@@ -84,7 +85,21 @@ class OBDTerrain : public OBDEntity {
 		 * @return TMesh* 
 		 */
 		TMesh *getTerrainMesh();
+
+		aabb::AABB getBoundingBox();
+
+		bool isSelectable();
+
+		/**
+		 * @brief Unlike the objects, it is the surface that has to be touched, and not only the box, because everything
+		 * over the terrain is inside it
+		 * 
+		 */
+		bool isTouched(const OBDLine &line, f32 &distance);
 	private:
+		// The box that contains it in the world
+		void getWorldBox(glm::vec3 &min, glm::vec3 &max);
+
 		// The first point after the start of the line, even if it is after its end when it is endless
 		bool findCollision(OBDLine, bool endless, glm::vec3 &point);
 

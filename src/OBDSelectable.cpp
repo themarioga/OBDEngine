@@ -18,3 +18,20 @@ void OBDSelectable::setID(u32 id) {
 bool OBDSelectable::isSelectable() {
 	return ID != 0;
 }
+
+bool OBDSelectable::isTouched(const OBDLine &line, f32 &distance) {
+	const aabb::AABB box = getBoundingBox();
+	f32 enter = 0, leave = 1;
+	for (i32 i = 0; i < 3; i++) {
+		const f32 start = line.start[i], direction = line.end[i] - start;
+		if (direction == 0) {
+			if (start < box.lowerBound[i] || start > box.upperBound[i]) return false;
+			continue;
+		}
+		const f32 a = (box.lowerBound[i] - start) / direction, b = (box.upperBound[i] - start) / direction;
+		enter = std::max(enter, std::min(a, b));
+		leave = std::min(leave, std::max(a, b));
+	}
+	distance = enter;
+	return enter <= leave;
+}

@@ -1942,7 +1942,7 @@ static void selectionRandom() {
 	auto place = [&]() { return glm::vec3(pick(9) - 4, pick(9) - 4, pick(9) - 4); };
 	std::vector<OBDSceneNode*> nodes;
 	std::vector<OBDSelectable*> objects;
-	size_t most = 0, animations = 0;
+	size_t most = 0, animations = 0, terrains = 0;
 	for (int step = 0; step < 3000; step++) {
 		std::vector<OBDEntity*> all(nodes.begin(), nodes.end());
 		all.insert(all.end(), objects.begin(), objects.end());
@@ -1950,7 +1950,13 @@ static void selectionRandom() {
 		OBDSceneNode *n = nodes.empty() ? s.engine->getDefaultLayer() : nodes[pick(nodes.size())];
 		switch (pick(8)) {
 			case 0: if (nodes.size() < 12) nodes.push_back(pick(8) ? s.engine->createSceneNode(n) : s.engine->createShaderedSceneNode("n", VERTEX, FRAGMENT)); break;
-			case 1: if (objects.size() < 30) objects.push_back(s.engine->createObject(n, pick(5), "data/glass.obj", false)); break;
+			case 1:
+				if (objects.size() < 30 && pick(10) == 0) {
+					OBDTerrain *t = s.engine->createTerrain(n, "data/wide.png", 0, 3, 4);
+					t->setID(pick(5));
+					objects.push_back(t);
+				}
+				if (objects.size() < 30) objects.push_back(s.engine->createObject(n, pick(5), "data/glass.obj", false)); break;
 			case 2: {
 				if (objects.size() >= 30) break;
 				OBDAnimation *animation = s.engine->createAnimation(n, {"data/glass.obj", "data/m.obj"}, "data/m.mtl", false);
@@ -1990,6 +1996,11 @@ static void selectionRandom() {
 			TNode *i = o->getFirstNode();
 			while (i && i->getActive() && i != s.engine->getRootNode()) i = i->getParent();
 			if (i != s.engine->getRootNode() || !o->getID()) continue;
+			if (OBDTerrain *t = dynamic_cast<OBDTerrain*>(o)) {
+				glm::vec3 p;
+				if (t->getRayCollision(line, p)) expected.insert(o);
+				continue;
+			}
 			aabb::Tree box;
 			aabb::AABB b = o->getBoundingBox();
 			box.insertParticle(1, b.lowerBound, b.upperBound);
@@ -1999,9 +2010,12 @@ static void selectionRandom() {
 		found.insert(result.begin(), result.end());
 		CHECK(found.size() == result.size() && found == expected);
 		most = std::max(most, found.size());
-		for (OBDSelectable *o : result) animations += dynamic_cast<OBDAnimation*>(o) != nullptr;
+		for (OBDSelectable *o : result) {
+			animations += dynamic_cast<OBDAnimation*>(o) != nullptr;
+			terrains += dynamic_cast<OBDTerrain*>(o) != nullptr;
+		}
 	}
-	CHECK(most > 3 && animations > 100);
+	CHECK(most > 3 && animations > 100 && terrains > 50);
 	for (OBDSelectable *o : objects) delete o;
 	for (OBDSceneNode *n : nodes) delete n;
 	s.end();
@@ -2568,6 +2582,100 @@ static void oldUnits() {
 	s.end();
 }
 
+// The entities with their own program use it in any node, and the rest goes on with the one it had
+static void ownPrograms() {
+	Scene s;
+	std::vector<unsigned> own;
+	std::vector<OBDShaderProgram*> programs;
+	for (std::string name : {"bar", "image", "video", "sky", "fire"}) {
+		programs.push_back(s.engine->createShaderProgram(name, VERTEX, FRAGMENT));
+		own.push_back(programs.back()->getShaderProgram());
+	}
+	const unsigned normal = s.engine->getRegisteredShaderProgram("default")->getShaderProgram();
+	OBDSceneNode *first = s.engine->createSceneNode(), *n = s.engine->createSceneNode(), *last = s.engine->createSceneNode();
+	OBDObject *before = s.engine->createObject(first, 1, "data/cube.obj", true), *after = s.engine->createObject(last, 2, "data/m.obj", true);
+	OBDSkybox *sky = s.engine->createSkybox(n, programs[3], std::vector<std::string>(6, "data/t.png"));
+	OBDBillboard *bar = s.engine->createBillboard(n, programs[0], glm::vec3(0), glm::vec2(1));
+	OBDParticleSystem *fire = s.engine->createParticleSystem(n, programs[4], glm::vec3(1));
+	fire->createEmiter(glm::vec3(0, 1, 0), 10);
+	fire->update(1000);
+	OBDImage *image = s.engine->createImage(n, programs[1], "data/t.png");
+	OBDVideo *video = s.engine->createVideo(n, programs[2], "video");
+	s.engine->setFrustumCulling(false);
+	for (bool sorting : {true, false}) {
+		s.engine->setMeshSorting(sorting);
+		for (int frame = 0; frame < 2; frame++) {
+			CHECK(s.draw() == 9);
+			std::vector<unsigned> expected = {normal, normal, own[3], own[0], own[4], own[1], own[2], normal, normal}, used;
+			for (int i = 0; i < 9; i++) used.push_back(gl_log[i].program);
+			std::sort(used.begin() + 3, used.begin() + 5);
+			std::sort(expected.begin() + 3, expected.begin() + 5);
+			CHECK(used == expected && gl_log[0].lights == 1 && gl_log[8].lights == 1);
+		}
+	}
+	s.engine->setMeshSorting(true);
+
+	// In a node that already has the program there is nothing else to do
+	OBDSceneNode *right = s.engine->createShaderedSceneNode("right", VERTEX, FRAGMENT);
+	n->setActive(false);
+	OBDImage *inside = s.engine->createImage(right, s.engine->getRegisteredShaderProgram("right"), "data/t.png");
+	CHECK(s.draw() == 5);
+	const int uses = gl_program_uses;
+	inside->setActive(false);
+	CHECK(s.draw() == 4 && gl_program_uses == uses);
+	delete inside;
+	delete right;
+	delete video;
+	delete image;
+	delete fire;
+	delete bar;
+	delete sky;
+	delete before;
+	delete after;
+	for (OBDSceneNode *node : {first, n, last}) delete node;
+	s.end();
+}
+
+static void selectionTerrain() {
+	Scene s;
+	OBDTerrain *t = s.engine->createTerrain("data/wide.png", 1, 3, 1);
+	OBDObject *over = s.engine->createObject(1, "data/cube.obj", false), *under = s.engine->createObject(2, "data/cube.obj", false);
+	OBDLine line;
+	line.start = glm::vec3(8.3, 60, 7.4);
+	line.end = glm::vec3(8.3, -60, 7.4);
+	glm::vec3 ground;
+	CHECK(t->getRayCollision(line, ground));
+	over->setPosition(ground + glm::vec3(0, 10, 0));
+	under->setPosition(ground - glm::vec3(0, 10, 0));
+	CHECK(s.engine->getCollisions(line) == (std::vector<OBDSelectable*>{over, under}));
+	t->setID(9);
+	CHECK(s.engine->getCollisions(line) == (std::vector<OBDSelectable*>{over, t, under}));
+	CHECK(s.engine->getDefaultLayer()->getCollisionID(line) == (std::vector<u32>{1, 9, 2}));
+	std::swap(line.start, line.end);
+	CHECK(s.engine->getCollisions(line) == (std::vector<OBDSelectable*>{under, t, over}));
+
+	// Inside the box, but over the ground
+	const aabb::AABB box = t->getBoundingBox();
+	int inside = 0;
+	for (int i = 0; i < 100; i++) {
+		line.start = glm::vec3(1.3 + 0.37 * i, 60, 1.2 + (i * 7 % 17));
+		line.end = line.start - glm::vec3(0, 120, 0);
+		CHECK(t->getRayCollision(line, ground) && ground.y > box.lowerBound[1] - 1e-3 && ground.y < box.upperBound[1] + 1e-3);
+		line.end = ground + glm::vec3(0, 0.05, 0);
+		f32 distance;
+		CHECK(!t->isTouched(line, distance));
+		inside += line.end.y < box.upperBound[1];
+	}
+	CHECK(inside > 20);
+	t->setActive(false);
+	line.end = ground - glm::vec3(0, 1, 0);
+	CHECK(s.engine->getCollisions(line).empty());
+	delete over;
+	delete under;
+	delete t;
+	s.end();
+}
+
 static void paths() {
 	std::vector<std::pair<std::string, std::string>> all = {
 		{"a.b", "a.b"}, {"./a", "a"}, {"a//b", "a/b"}, {"a/../b", "b"}, {"a/b/../../c", "c"}, {"a/./b/", "a/b"}, {"../a", "../a"},
@@ -2642,7 +2750,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

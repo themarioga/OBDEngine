@@ -1,8 +1,11 @@
 #include "OBDParticleSystem.h"
 #include "Graphics/TParticleSystem.h"
 
-OBDParticleSystem::OBDParticleSystem(OBDSceneNode* parent, glm::vec3 pos) : OBDEntity(parent) {
-    particleSystemNode = new TNode(new TParticleSystem(), scaleNode);
+OBDParticleSystem::OBDParticleSystem(OBDSceneNode* parent, glm::vec3 pos) : OBDParticleSystem(parent, nullptr, pos) {
+}
+
+OBDParticleSystem::OBDParticleSystem(OBDSceneNode* parent, OBDShaderProgram *program, glm::vec3 pos) : OBDEntity(parent) {
+    particleSystemNode = new TNode(new TParticleSystem(program != nullptr ? program->getShaderProgram() : 0), scaleNode);
     setPosition(pos);
     emiter = nullptr;
     time = 0;

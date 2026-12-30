@@ -1,6 +1,7 @@
 #include "TParticleSystem.h"
 
-TParticleSystem::TParticleSystem() : TEntity() {
+TParticleSystem::TParticleSystem(GLuint programID) : TEntity() {
+    ownProgram = programID;
     program = 0;
     viewProjectionID = -1;
 
@@ -26,12 +27,14 @@ TParticleSystem::~TParticleSystem() {
 
 void TParticleSystem::beginDraw() {
     if (particles.empty()) return;
+    if (!cache.canQueueTransparent()) cache.flushMeshes();
+    TCache::OwnProgram own(cache, ownProgram);
 
     GLuint current = cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
     if (current != program) {
         program = current;
         viewProjectionID = glGetUniformLocation(program, "VP");
-        if (viewProjectionID == -1) std::cerr << "Aviso: las particulas deben colgar de un nodo con su propio shader" << std::endl;
+        if (viewProjectionID == -1) std::cerr << "Aviso: las particulas necesitan su propio shader: el de su nodo, o el que se da al crearlas" << std::endl;
     }
     if (viewProjectionID == -1) return;
 
@@ -66,7 +69,6 @@ void TParticleSystem::beginDraw() {
         cache.queueTransparent(this, sorted[0].first, true);
         return;
     }
-    cache.flushMeshes();
     drawTransparent(-INFINITY, INFINITY);
 }
 

@@ -50,12 +50,13 @@ class OBDSceneNode : public OBDEntity {
 		std::vector<u32> getCollisionID(OBDLine);
 
 		/**
-		 * @brief Get the objects and animations that hang from this node, or from any node below it, whose box is touched by a line
+		 * @brief Get the objects, animations and terrains that hang from this node, or from any node below it, and are touched by
+		 * a line. See OBDSelectable::isTouched
 		 * between its two ends. The hidden ones, because of themselves or of any node above, and the ones with 0 as
 		 * identifier, are ignored. See also OBDEngine::getCollisions
 		 * 
 		 * @param line in coordinates of the world
-		 * @return the objects and animations, from the closest to the start of the line to the farthest
+		 * @return the objects, animations and terrains, from the closest to the start of the line to the farthest
 		 */
 		std::vector<OBDSelectable*> getCollisions(OBDLine);
 

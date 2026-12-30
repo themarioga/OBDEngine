@@ -171,6 +171,13 @@ class OBDEngine {
         OBDParticleSystem* createParticleSystem(OBDSceneNode*, glm::vec3);
 
         /**
+         * @brief The same, but the particles have their own program, so they can hang from any node, as the billboards,
+         * images, videos and skyboxes
+         * 
+         */
+        OBDParticleSystem* createParticleSystem(OBDSceneNode*, OBDShaderProgram *, glm::vec3);
+
+        /**
          * @brief create a new billboard
          * @param a 
          * @param c 
@@ -356,11 +363,11 @@ class OBDEngine {
         OBDSceneNode* getDefaultLayer();
 
         /**
-         * @brief Get the objects and animations of the whole scene that a line touches, whatever node they are in. See
+         * @brief Get the objects, animations and terrains of the whole scene that a line touches, whatever node they are in. See
          * OBDSceneNode::getCollisions
          * 
          * @param line in coordinates of the world. See getRaycastFromScreenCoordinates
-         * @return the objects and animations, from the closest to the start of the line to the farthest
+         * @return the objects, animations and terrains, from the closest to the start of the line to the farthest
          */
         std::vector<OBDSelectable*> getCollisions(OBDLine);
 

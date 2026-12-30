@@ -160,6 +160,22 @@ class TCache {
         void leaveShader();
 
         /**
+         * @brief For the entities that have their own program: while this exists, it is the current one. It does nothing
+         * if it already was, or if it is 0. The meshes that wait have to be flushed before
+         * 
+         */
+        class OwnProgram {
+            public:
+                OwnProgram(TCache &, GLuint programID);
+                ~OwnProgram();
+                OwnProgram(const OwnProgram &) = delete;
+                OwnProgram &operator=(const OwnProgram &) = delete;
+            private:
+                TCache &cache;
+                bool changed;
+        };
+
+        /**
          * @brief Whether a mesh can be skipped now. Never with another program, as it may move the vertices.
          * 
          */

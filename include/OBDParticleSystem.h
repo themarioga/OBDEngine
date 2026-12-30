@@ -2,6 +2,7 @@
 #define OBDPARTICLESYSTEM_H
 
 #include "OBDSceneNode.h"
+#include "OBDShaderProgram.h"
 #include "OBDParticleEmiter.h"
 #include "OBDParticleAffector.h"
 
@@ -15,6 +16,12 @@ class OBDParticleSystem : public OBDEntity {
          * @param glm::vec3 will be the position where the OBDParticleSystem is going to be created.
          */
         OBDParticleSystem(OBDSceneNode*, glm::vec3);
+
+        /**
+         * @brief The same, with the program that draws the particles. Without it, they use the one of the node.
+         * 
+         */
+        OBDParticleSystem(OBDSceneNode*, OBDShaderProgram*, glm::vec3);
 
         /**
          * @brief OBDParticleSystem destructor.

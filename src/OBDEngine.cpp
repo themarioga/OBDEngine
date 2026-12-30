@@ -193,6 +193,10 @@ OBDParticleSystem* OBDEngine::createParticleSystem(OBDSceneNode* layer, glm::vec
     return new OBDParticleSystem(layer, pos);
 }
 
+OBDParticleSystem* OBDEngine::createParticleSystem(OBDSceneNode* layer, OBDShaderProgram *p, glm::vec3 pos) {
+    return new OBDParticleSystem(layer, p, pos);
+}
+
 OBDBillboard* OBDEngine::createBillboard(OBDSceneNode* layer, OBDShaderProgram *p, glm::vec3 pos, glm::vec2 size) {
     return new OBDBillboard(layer, p, pos, size);
 }

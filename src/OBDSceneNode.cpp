@@ -22,23 +22,6 @@ void OBDSceneNode::addChild(TNode *e) {
     scaleNode -> addChild(e);
 }
 
-// Whether the line touches the box, and how far from its start: from 0 to 1
-static bool touches(const OBDLine &line, const aabb::AABB &box, f32 &distance) {
-	f32 enter = 0, leave = 1;
-	for (i32 i = 0; i < 3; i++) {
-		const f32 start = line.start[i], direction = line.end[i] - start;
-		if (direction == 0) {
-			if (start < box.lowerBound[i] || start > box.upperBound[i]) return false;
-			continue;
-		}
-		const f32 a = (box.lowerBound[i] - start) / direction, b = (box.upperBound[i] - start) / direction;
-		enter = std::max(enter, std::min(a, b));
-		leave = std::min(leave, std::max(a, b));
-	}
-	distance = enter;
-	return enter <= leave;
-}
-
 // With the distance to each one, from 0 to 1
 typedef std::vector<std::pair<f32, OBDSelectable*>> Collisions;
 
@@ -46,7 +29,7 @@ static void addCollision(TNode *node, const OBDLine &line, Collisions &found) {
 	OBDSelectable *object = dynamic_cast<OBDSelectable*>(node->getOwner());
 	f32 distance;
 	if (object == nullptr || !object->isSelectable()) return;
-	if (touches(line, object->getBoundingBox(), distance)) found.push_back(std::make_pair(distance, object));
+	if (object->isTouched(line, distance)) found.push_back(std::make_pair(distance, object));
 }
 
 // The same nodes that TNode::draw goes through

@@ -226,6 +226,15 @@ void TCache::leaveShader() {
 	}
 }
 
+TCache::OwnProgram::OwnProgram(TCache &c, GLuint programID) : cache(c) {
+	changed = programID != 0 && programID != cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+	if (changed) cache.enterShader(programID);
+}
+
+TCache::OwnProgram::~OwnProgram() {
+	if (changed) cache.leaveShader();
+}
+
 void TCache::setMinInstances(i32 n) {
 	minInstances = n;
 }

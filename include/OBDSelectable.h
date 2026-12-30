@@ -5,7 +5,7 @@
 
 #include "OBDEntity.h"
 
-// What the functions getCollisions find: objects and animations. To know which one it is, use dynamic_cast
+// What the functions getCollisions find: objects, animations and terrains. To know which one it is, use dynamic_cast
 class OBDSelectable : public OBDEntity {
     public:
         /**
@@ -44,6 +44,14 @@ class OBDSelectable : public OBDEntity {
          * 
          */
         virtual bool isSelectable();
+
+        /**
+         * @brief Whether a line touches it between its two ends. The objects and animations only look at their box
+         * 
+         * @param line in coordinates of the world
+         * @param distance to the start of the line, from 0 to 1, that is its end. Only valid if it touches it
+         */
+        virtual bool isTouched(const OBDLine &line, f32 &distance);
     private:
         u32 ID;
 };

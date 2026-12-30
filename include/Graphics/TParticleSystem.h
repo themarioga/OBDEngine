@@ -10,8 +10,9 @@ class TParticleSystem : public TEntity {
         /**
          * @brief TParticleSystem constructor.
          * 
+         * @param programID 0 to use the one of the node
          */
-        TParticleSystem();
+        TParticleSystem(GLuint programID = 0);
 
         /**
          * @brief TParticleSystem destructor.
@@ -66,7 +67,8 @@ class TParticleSystem : public TEntity {
         GLuint VAO;
         GLuint VBO;
 
-        // Program that the location belongs to
+        // The one given, and the one that the location belongs to
+        GLuint ownProgram;
         GLuint program;
         GLint viewProjectionID;
 };

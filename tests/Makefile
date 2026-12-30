@@ -51,7 +51,7 @@ bench: $(B)/bench
 
 # Only when the output has to change
 reference: $(B)/image $(B)/obj
-	@./$(B)/image --list | grep -v :old | xargs -P$(JOBS) -I{} ./$(B)/image {} --update
+	@./$(B)/image --list | grep -v : | xargs -P$(JOBS) -I{} ./$(B)/image {} --update
 	@./$(B)/obj > reference/obj.txt
 
 $(B)/unit: $(FAKE) $(B)/fake/unit.o $(B)/fake/gl.o $(B)/fake/ffmpeg.o

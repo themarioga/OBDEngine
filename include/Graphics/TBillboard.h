@@ -49,6 +49,7 @@ class TBillboard : public TEntity {
 		f32 frontWidth;
         glm::vec4 frontColor;
         
+		GLuint programID;
 		GLuint VAO;
         GLuint VBO;
 

@@ -1,7 +1,8 @@
 #include "TBillboard.h"
 #include "TShader.h"
 
-TBillboard::TBillboard(GLuint programID, glm::vec3 p, glm::vec2 s) : TEntity() {
+TBillboard::TBillboard(GLuint id, glm::vec3 p, glm::vec2 s) : TEntity() {
+	programID = id;
     position = p;
 	size = s;
 
@@ -56,10 +57,13 @@ TBillboard::~TBillboard() {
 void TBillboard::beginDraw() {
 	// Its colors can be transparent
 	if (cache.canQueueTransparent()) {
+		// The queue remembers the current program
+		TCache::OwnProgram own(cache, programID);
 		cache.queueTransparent(this, cache.getDepth(position));
 		return;
 	}
 	cache.flushMeshes();
+	TCache::OwnProgram own(cache, programID);
 	drawTransparent(0, 0);
 }
 

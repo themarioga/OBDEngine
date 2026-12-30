@@ -56,6 +56,7 @@ TImage::~TImage(){
 
 void TImage::beginDraw(){
 	cache.flushAll();
+	TCache::OwnProgram own(cache, programID);
 	// The window may have changed since it was placed
 	if (placed && screenSize != cache.getScreenSize()) refreshMatrix();
 	glm::mat4 mvp = vp * m;

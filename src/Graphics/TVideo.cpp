@@ -82,6 +82,7 @@ TVideo::~TVideo(){
 void TVideo::beginDraw(){
 	cache.flushAll();
 	if (play) advance();
+	TCache::OwnProgram own(cache, programID);
 	
 	glUniformMatrix4fv(mvpID, 1, GL_FALSE, glm::value_ptr(mvp));
 

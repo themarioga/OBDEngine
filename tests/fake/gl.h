@@ -9,6 +9,7 @@ enum { LIVE_BUFFERS, LIVE_VAOS, LIVE_TEXTURES, LIVE_PROGRAMS, LIVE_SHADERS, LIVE
 
 extern int gl_draws;            // Draw calls
 extern int gl_calls;            // Calls made while drawing: state changes, uploads and draws
+extern int gl_program_uses;     // glUseProgram
 extern int gl_uploads;          // glBufferSubData
 extern int gl_errors;           // Deleted objects that did not exist, uploads out of bounds
 extern int gl_light_amount;     // Last value of the uniform lightAmount, in any program

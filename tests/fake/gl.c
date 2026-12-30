@@ -41,8 +41,9 @@ const void *gl_uniform_buffer(int binding, long *size) {
 	return buffers[bindings[binding]].data;
 }
 
+int gl_program_uses;
 void gl_reset(void) {
-	gl_objects = gl_material_binds = gl_draws = gl_calls = gl_uploads = gl_tex_uploads = gl_tex_format = gl_tex_internal = 0;
+	gl_program_uses = gl_objects = gl_material_binds = gl_draws = gl_calls = gl_uploads = gl_tex_uploads = gl_tex_format = gl_tex_internal = 0;
 	gl_mipmaps_after_upload = 0;
 	gl_unpack = 4;
 	memset(gl_swizzle, 0, sizeof(gl_swizzle));
@@ -147,7 +148,7 @@ void glGenerateMipmap(unsigned target) { gl_mipmaps_after_upload = 1; }
 
 // Drawing
 void glBindVertexArray(unsigned v) { gl_calls++; vao = v; }
-void glUseProgram(unsigned p) { gl_calls++; program = p; }
+void glUseProgram(unsigned p) { gl_calls++; gl_program_uses++; program = p; }
 void glDrawElements(void) {
 	struct gl_draw d = {program, vao, light_amounts[program]};
 	memcpy(d.camera, camera, sizeof(camera));
