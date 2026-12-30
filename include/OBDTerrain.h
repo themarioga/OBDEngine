@@ -20,9 +20,12 @@ class OBDTerrain : public OBDEntity {
 		/**
 		 * @brief Construct a new OBDTerrain object
 		 * 
+		 * @param parent
+		 * @param image with the heights, of 3 pixels or more in each side
 		 * @param y_offset 
 		 * @param y_scale 
-		 * @param step 
+		 * @param step pixels between two vertices, 1 or more. It changes the detail, not the size: one pixel is one
+		 * unit. It must leave at least 3 vertices in each side
 		 */
 		OBDTerrain(OBDSceneNode*, std::string, f32 y_offset, f32 y_scale, i32 step);
 
@@ -45,15 +48,16 @@ class OBDTerrain : public OBDEntity {
         void setTexture(OBDTexture*);
 
 		/**
-		 * @brief Get the first point of the terrain, where it is now, that a line touches
+		 * @brief Get the first point of the terrain, where it is now, that a line touches. Deprecated: (0, 0, 0) may
+		 * also be a point of the terrain. Use the next one
 		 * 
 		 * @param line in coordinates of the world
 		 * @return glm::vec3 in coordinates of the world. (0, 0, 0) if it does not touch it
 		 */
-		glm::vec3 getRayCollision(OBDLine);
+		__attribute__((deprecated("use getRayCollision(OBDLine, glm::vec3 &)"))) glm::vec3 getRayCollision(OBDLine);
 
 		/**
-		 * @brief The same, but telling whether the line touches the terrain
+		 * @brief Get the first point of the terrain, where it is now, that a line touches between its two ends
 		 * 
 		 * @param line in coordinates of the world
 		 * @param point where it touches it. It does not change if it does not
@@ -87,6 +91,9 @@ class OBDTerrain : public OBDEntity {
 		 */
 		TMesh *getTerrainMesh();
 	private:
+		// The first point after the start of the line, even if it is after its end when it is endless
+		bool findCollision(OBDLine, bool endless, glm::vec3 &point);
+
 		TerTerrain *terrain;
 		SDF *octree;
 		std::vector<glm::vec3> vertex_vector;

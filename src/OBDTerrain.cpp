@@ -8,6 +8,10 @@ OBDTerrain::OBDTerrain(OBDSceneNode* parent, std::string path, f32 y_offset, f32
 	terrain = new TerTerrain();
 	try {
 		terrain->setHeightsFromTexture(path.c_str(), y_offset, y_scale, step);
+	} catch (std::invalid_argument&) {
+		const std::string size = std::to_string(terrain->image_width) + "x" + std::to_string(terrain->image_depth);
+		delete terrain;
+		throw OBDError("el mapa de alturas '" + path + "', de " + size + ", no se puede usar con step " + std::to_string(step) + ": debe ser 1 o mas y dejar 3 vertices por lado");
 	} catch (std::exception&) {
 		delete terrain;
 		throw OBDError("no se pudo leer el mapa de alturas '" + path + "'");
@@ -136,7 +140,7 @@ bool OBDTerrain::getY(f32 x, f32 z, f32 &y) {
 	line.end = line.start + glm::vec3(0, 1, 0);
 
 	glm::vec3 point;
-	bool found = getRayCollision(line, point);
+	bool found = findCollision(line, true, point);
 	if (!found) {
 		// If the terrain is rotated or scaled, the rounding may leave out a point of its border: a bit towards the center
 		const glm::vec3 center = world * glm::vec4(0.5f * (mesh->aabbMin + mesh->aabbMax), 1);
@@ -144,7 +148,7 @@ bool OBDTerrain::getY(f32 x, f32 z, f32 &y) {
 		if (glm::length(inwards) <= EPSILON) return false;
 		line.start += glm::normalize(inwards) * EPSILON;
 		line.end = line.start + glm::vec3(0, 1, 0);
-		found = getRayCollision(line, point);
+		found = findCollision(line, true, point);
 	}
 	if (found) y = point.y;
 	return found;
@@ -157,13 +161,28 @@ glm::vec3 OBDTerrain::getRayCollision(OBDLine line) {
 }
 
 bool OBDTerrain::getRayCollision(OBDLine line, glm::vec3 &point) {
+	return findCollision(line, false, point);
+}
+
+bool OBDTerrain::findCollision(OBDLine line, bool endless, glm::vec3 &point) {
 	// It, or any node above it, may have moved
 	const glm::mat4 world = getWorldMatrix(), inverse = glm::inverse(world);
 	line.start = inverse * glm::vec4(line.start, 1);
 	line.end = inverse * glm::vec4(line.end, 1);
 
-	glm::vec3 direction = glm::normalize(line.end - line.start);
-	std::vector<glm::vec3> res = octree->query(line.start, direction);
+	const f32 length = glm::length(line.end - line.start);
+	if (!(length > 0)) return false;
+	glm::vec3 direction = (line.end - line.start) / length;
+
+	// Both ends are part of the line, but the rounding may leave them out
+	const f32 margin = endless ? 0 : 1e-4f + 1e-5f * length;
+	glm::vec3 source = line.start - margin * direction;
+	std::vector<glm::vec3> res = octree->query(source, direction);
+	if (!endless) {
+		res.erase(std::remove_if(res.begin(), res.end(), [&](const glm::vec3 &p) {
+			return glm::dot(p - line.start, direction) > length + margin;
+		}), res.end());
+	}
 	if (res.empty()) return false;
 
 	point = glm::vec3(world * glm::vec4(closest(res, line.start), 1));

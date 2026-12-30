@@ -20,12 +20,18 @@ class TerTerrain {
 		TerTerrain();
 		~TerTerrain();
 
+		/* One vertex for every step pixels, in the position of its pixel. It throws std::invalid_argument if
+		 * step is less than 1 or leaves less than 3 vertices in a side, and std::runtime_error if there is no image */
 		void setHeightsFromTexture(const char *path, float y_offset, float y_scale, int step);
 		void buildMesh();
 		void setHeightAt(unsigned int x, unsigned int z, float h);
 		float getHeightAt(unsigned int x, unsigned int z);
 
+		/* Vertices in each side */
 		int width, height, depth;
+
+		/* Pixels of the image, and between two vertices */
+		int image_width, image_depth, step;
 		
 		float *heights;
 

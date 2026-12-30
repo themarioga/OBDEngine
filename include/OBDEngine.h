@@ -147,6 +147,7 @@ class OBDEngine {
 		/**
 		 * @brief Create a Terrain object
 		 * @param terrain path
+		 * @param step pixels between two vertices. It changes the detail, not the size. See OBDTerrain
 		 * @return OBDTerrain* 
 		 */
 		OBDTerrain *createTerrain(std::string, f32 y_offset, f32 y_scale, i32 step);
@@ -154,6 +155,7 @@ class OBDEngine {
 		/**
 		 * @brief Create a Terrain object
 		 * @param terrain path
+		 * @param step pixels between two vertices. It changes the detail, not the size. See OBDTerrain
 		 * @return OBDTerrain* 
 		 */
 		OBDTerrain *createTerrain(OBDSceneNode*, std::string, f32 y_offset, f32 y_scale, i32 step);

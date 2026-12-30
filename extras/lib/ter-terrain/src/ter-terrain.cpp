@@ -15,6 +15,10 @@ TerTerrain::TerTerrain(){
 	this->glm_vertices = nullptr;
 	this->heights = nullptr;
 	this->indices = nullptr;
+	this->width = this->height = this->depth = 0;
+	this->image_width = this->image_depth = 0;
+	this->step = 1;
+	this->num_vertices = this->num_indices = 0;
 }
 
 TerTerrain::~TerTerrain(){
@@ -41,8 +45,18 @@ void TerTerrain::setHeightsFromTexture(const char *path, float y_offset, float y
 	uint8_t *pixels = (uint8_t *) data;
 
 	//Generate heightmap
-	this->width = i_w / step;
-	this->depth = i_h / step;
+	this->image_width = i_w;
+	this->image_depth = i_h;
+
+	//The normals need three vertices in each side
+	if (step < 1 || (i_w - 1) / step < 2 || (i_h - 1) / step < 2) {
+		free(data);
+		throw std::invalid_argument("Heightmap too small for this step");
+	}
+
+	this->step = step;
+	this->width = (i_w - 1) / step + 1;
+	this->depth = (i_h - 1) / step + 1;
 
 	this->heights = (float*)malloc(this->width * this->depth * sizeof(float));
 
@@ -100,16 +114,19 @@ void TerTerrain::buildMesh(){
 		for (int vz = 0; vz < vertices_d; vz++) {
 			float vy = TERRAIN(this, vx, vz);
 			glm::vec3 n0 = calculate_normal(vx, vz);
-			this->vertices[index++] = (float) vx;
+			/* Where its pixel is */
+			float px = vx * this->step;
+			float pz = vz * this->step;
+			this->vertices[index++] = px;
 			this->vertices[index++] = (float) vy;
-			this->vertices[index++] = (float) vz;
+			this->vertices[index++] = pz;
 			this->vertices[index++] = (float) n0.x;
 			this->vertices[index++] = (float) n0.y;
 			this->vertices[index++] = (float) n0.z;
-			this->vertices[index++] = (float) vx / vertices_w;
-			this->vertices[index++] = (float) vz / vertices_d;
+			this->vertices[index++] = px / this->image_width;
+			this->vertices[index++] = pz / this->image_depth;
 
-			this->glm_vertices[this->num_vertices] = glm::vec3((float) vx, (float) vy, (float) vz);
+			this->glm_vertices[this->num_vertices] = glm::vec3(px, vy, pz);
 
 			this->num_vertices++;
 		}
@@ -174,7 +191,7 @@ glm::vec3 TerTerrain::calculate_normal(unsigned int x, unsigned int z) {
 	float hr = TERRAIN(this, x + 1, z);
 	float hd = TERRAIN(this, x, z + 1); /* Terrain expands towards +Z */
 	float hu = TERRAIN(this, x, z - 1);
-	glm::vec3 n = glm::vec3(hl - hr, 2.0f, hu - hd);
+	glm::vec3 n = glm::vec3(hl - hr, 2.0f * this->step, hu - hd);
 	float m = ter_util_vec3_module(n, 1, 1, 1);
 	if (m > 0) {
 		n.x /= m;

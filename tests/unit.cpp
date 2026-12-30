@@ -57,6 +57,14 @@ struct Affector : OBDParticleAffector {
 
 static const OBDEnums::TextureTypes DIFFUSE = OBDEnums::TextureTypes::TEXTURE_DIFFUSE;
 
+static glm::mat4 entityMatrix(OBDEntity *e) {
+	glm::mat4 m(1);
+	for (TNode *n = e->getLastNode();; n = n->getParent()) {
+		m = ((TTransform*) n->getEntity())->getMatrix() * m;
+		if (n == e->getFirstNode()) return m;
+	}
+}
+
 // ---- Ownership -------------------------------------------------------------------------------
 
 static void nodes() {
@@ -206,14 +214,91 @@ static void terrainHeights() {
 	image.load("data/wide.png");
 	const int w = image.getWidth(), h = image.getHeight();
 	CHECK(w == 40 && h == 20 && image.getChannels() == 1);
-	for (int step = 1; step <= 2; step++) {
+	for (int step = 1; step <= 4; step++) {
 		OBDTerrain *t = s.engine->createTerrain("data/wide.png", 1, 3, step);
-		for (int x = 1; x < w / step - 1; x++) for (int z = 1; z < h / step - 1; z++) {
-			f32 expected = image.getResource()[z * step * w + x * step] / 127.5f * 3;
-			CHECK(std::abs(t->getY(x, z) - expected) < 0.01);
+		// Also in the borders. The pixels between two vertices are inside, but have not their own height
+		const int lastX = (w - 1) / step * step, lastZ = (h - 1) / step * step;
+		f32 y;
+		for (int x = 0; x <= lastX; x += step) for (int z = 0; z <= lastZ; z += step) {
+			f32 expected = image.getResource()[z * w + x] / 127.5f * 3;
+			CHECK(t->getY(x, z, y) && std::abs(y - expected) < 0.01);
 		}
+		CHECK(!t->getY(lastX + 0.01, 1, y) && !t->getY(1, lastZ + 0.01, y));
 		delete t;
 	}
+	s.end();
+}
+
+// The slope and the texture are the same with any step
+static void terrainSteps() {
+	TerTerrain fine, coarse;
+	fine.setHeightsFromTexture("data/wide.png", 1, 3, 1);
+	coarse.setHeightsFromTexture("data/wide.png", 1, 3, 3);
+	CHECK(fine.width == 40 && fine.depth == 20 && coarse.width == 14 && coarse.depth == 7);
+	// A plane of 45 degrees
+	for (TerTerrain *t : {&fine, &coarse}) {
+		for (int x = 0; x < t->width; x++) for (int z = 0; z < t->depth; z++) t->setHeightAt(x, z, x * t->step);
+		t->buildMesh();
+	}
+	for (int x = 0; x < coarse.width; x++) for (int z = 0; z < coarse.depth; z++) {
+		const float *a = coarse.vertices + 8 * (x * coarse.depth + z), *b = fine.vertices + 8 * (3 * x * fine.depth + 3 * z);
+		for (int i = 0; i < 8; i++) CHECK(std::abs(a[i] - b[i]) < 1e-5);
+		CHECK(std::abs(a[3] + std::sqrt(0.5)) < 1e-5 && std::abs(a[4] - std::sqrt(0.5)) < 1e-5);
+	}
+
+	Scene s;
+	for (int step : {0, -1, 10, 20, 100}) {
+		std::string error;
+		try {
+			s.engine->createTerrain("data/wide.png", 1, 3, step);
+		} catch (OBDError &e) {
+			error = e.what();
+		}
+		CHECK(error.find("40x20") != std::string::npos && error.find("step " + std::to_string(step)) != std::string::npos);
+	}
+	delete s.engine->createTerrain("data/wide.png", 1, 3, 9);
+	CHECK(s.draw() == 0);
+	s.end();
+}
+
+// Only what is between the two ends, which are included
+static void terrainLines() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDTerrain *t = s.engine->createTerrain(n, "data/wide.png", 1, 3, 1);
+	auto check = [&]() {
+		const glm::mat4 world = entityMatrix(n) * entityMatrix(t), inverse = glm::inverse(world);
+		for (int i = 0; i < 100; i++) {
+			OBDLine line;
+			line.start = world * glm::vec4(1.3 + 0.37 * i, 20, 1.2 + (i * 7 % 17), 1);
+			line.end = world * glm::vec4(1.3 + 0.37 * i, -20, 1.2 + (i * 7 % 17), 1);
+			glm::vec3 p, q(1, 2, 3);
+			CHECK(t->getRayCollision(line, p));
+			const OBDLine whole = line;
+			// Up to it, from it, and without reaching it from both sides
+			line.end = p;
+			CHECK(t->getRayCollision(line, q) && glm::distance(p, q) < 0.01);
+			line.start = p;
+			line.end = whole.end;
+			CHECK(t->getRayCollision(line, q) && glm::distance(p, q) < 0.01);
+			q = glm::vec3(1, 2, 3);
+			line.start = whole.start;
+			line.end = glm::mix(whole.start, p, 0.99f);
+			CHECK(!t->getRayCollision(line, q));
+			line.start = glm::mix(p, whole.end, 0.01f);
+			line.end = whole.end;
+			CHECK(!t->getRayCollision(line, q));
+			line.end = line.start;
+			CHECK(!t->getRayCollision(line, q) && q == glm::vec3(1, 2, 3));
+		}
+	};
+	check();
+	t->setPosition(glm::vec3(100, 5, -30));
+	t->setScale(glm::vec3(2, 3, 2));
+	n->setRotation(glm::vec3(20, 35, 10));
+	check();
+	delete t;
+	delete n;
 	s.end();
 }
 
@@ -331,14 +416,6 @@ static void hierarchy() {
 	delete o;
 	delete n;
 	s.end();
-}
-
-static glm::mat4 entityMatrix(OBDEntity *e) {
-	glm::mat4 m(1);
-	for (TNode *n = e->getLastNode();; n = n->getParent()) {
-		m = ((TTransform*) n->getEntity())->getMatrix() * m;
-		if (n == e->getFirstNode()) return m;
-	}
 }
 
 // The questions about the terrain follow it, and the nodes above
@@ -2205,7 +2282,7 @@ int main(int argc, char **argv) {
 	std::map<std::string, void (*)()> tests = {
 		{"nodes", nodes}, {"childFirst", childFirst}, {"parentFirst", parentFirst}, {"engineFirst", engineFirst},
 		{"entities", entities}, {"animation", animation}, {"terrain", terrain}, {"particles", particles}, {"video", video},
-		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"movedTerrain", movedTerrain}, {"terrainBorders", terrainBorders}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
+		{"terrainHeights", terrainHeights}, {"terrainRays", terrainRays}, {"terrainSteps", terrainSteps}, {"terrainLines", terrainLines}, {"movedTerrain", movedTerrain}, {"terrainBorders", terrainBorders}, {"transformations", transformations}, {"newCamera", newCamera}, {"hierarchy", hierarchy},
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
