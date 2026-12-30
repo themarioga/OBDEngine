@@ -32,13 +32,6 @@ class OBDObject : public OBDEntity {
 		 */
 		void refreshModelMatrix(glm::mat4);
 
-		/**
-		 * @brief Update the box used to select it. There is no need to call it: getBoundingBox and
-		 * OBDSceneNode::getCollisionID do it
-		 * 
-		 */
-		void refreshBoundingBox();
-
         /**
          * @brief Set the Material object
          * 
@@ -84,19 +77,26 @@ class OBDObject : public OBDEntity {
         std::map<std::string, OBDMaterial*> *getMaterials();
 
 		/**
-		 * @brief Get the box that contains the object where it is now, in coordinates of the world. Only if
-		 * its identifier is not 0
+		 * @brief Get the box that contains the object where it is now, in coordinates of the world. Without meshes,
+		 * it is only its position
 		 * 
 		 * @return aabb::AABB 
 		 */
 		aabb::AABB getBoundingBox();
 
         /**
-         * @brief 
+         * @brief Get the identifier, that several objects may share
          * 
          * @return u32 
          */
         u32 getID();
+
+        /**
+         * @brief Change the identifier
+         * 
+         * @param id 0 if it cannot be selected
+         */
+        void setID(u32 id);
 
         /**
          * @brief Get the Mesh Amount object
@@ -112,8 +112,6 @@ class OBDObject : public OBDEntity {
 
 		// How the engine loaded the textures. Empty if it did not
 		std::function<void(ResourceMTL*)> textureLoader;
-
-		aabb::AABB boundingBox;
 
         std::map<std::string, OBDMesh*> *meshes;
         std::map<std::string, OBDMaterial*> *materials;

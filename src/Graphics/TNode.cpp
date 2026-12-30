@@ -3,18 +3,21 @@
 TNode::TNode() {
     entity = nullptr;
     parent = nullptr;
+    owner = nullptr;
     active = true;
 }
 
 TNode::TNode(TEntity *t) {
     entity = t;
     parent = nullptr;
+    owner = nullptr;
     active = true;
 }
 
 TNode::TNode(TEntity *t, TNode *p) {
     entity = t;
     parent = nullptr;
+    owner = nullptr;
     active = true;
     p -> addChild(this);
 }
@@ -79,4 +82,16 @@ void TNode::setParent(TNode *p) {
 
 TNode *TNode::getParent() {
     return parent;
+}
+
+const std::vector<TNode*> &TNode::getChildren() {
+    return children;
+}
+
+void TNode::setOwner(OBDEntity *o) {
+    owner = o;
+}
+
+OBDEntity *TNode::getOwner() {
+    return owner;
 }

@@ -231,7 +231,7 @@ class OBDEngine {
 
 		/**
 		 * @brief Create a node whose entities are drawn with another program. It hangs from the root, so the default
-		 * layer does not move or hide it, but getCollisions of the default layer also finds its objects
+		 * layer does not move it, hide it or find its objects. See getCollisions
 		 * 
 		 * @param sN name of the program
 		 * @param vs path of the vertex shader
@@ -354,6 +354,15 @@ class OBDEngine {
          * 
          */
         OBDSceneNode* getDefaultLayer();
+
+        /**
+         * @brief Get the objects of the whole scene that a line touches, whatever node they are in. See
+         * OBDSceneNode::getCollisions
+         * 
+         * @param line in coordinates of the world. See getRaycastFromScreenCoordinates
+         * @return the objects, from the closest to the start of the line to the farthest
+         */
+        std::vector<OBDObject*> getCollisions(OBDLine);
 
         /**
          * @brief Get World Coordinates From Screen

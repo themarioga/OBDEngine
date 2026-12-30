@@ -16,7 +16,7 @@ OBDMesh::~OBDMesh() {
 	mesh = nullptr;
 }
 
-void OBDMesh::refreshBoundingBox() {
+aabb::AABB OBDMesh::getBoundingBox() {
 	// The box that contains the eight corners, wherever they are after rotating
 	const glm::mat4 world = getWorldMatrix();
 	glm::vec3 min, max;
@@ -27,7 +27,7 @@ void OBDMesh::refreshBoundingBox() {
 		max = i == 0 ? p : glm::max(max, p);
 	}
 
-	boundingBox = aabb::AABB(min, max);
+	return aabb::AABB(min, max);
 }
 
 void OBDMesh::setBoundingBox(glm::vec3 min, glm::vec3 max) {
@@ -55,8 +55,4 @@ std::string OBDMesh::getMaterialName() {
 
 TMesh* OBDMesh::getMeshEntity() {
     return (TMesh*) meshNode -> getEntity();
-}
-
-aabb::AABB OBDMesh::getBoundingBox() {
-	return boundingBox;
 }

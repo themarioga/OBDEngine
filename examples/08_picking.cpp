@@ -7,7 +7,7 @@ int main() {
 	OBDLight *light = example.createLight();
 	example.look(glm::vec3(8, 9, 14), glm::vec3(0, 0, 0));
 
-	// The identifiers must be unique inside each scene node. With 0, the object cannot be selected
+	// The identifiers may be repeated. With 0, the object cannot be selected
 	std::vector<OBDSceneNode*> rows;
 	std::vector<OBDObject*> objects;
 	for (int z = -2; z <= 2; z++) {
@@ -28,10 +28,10 @@ int main() {
 		if (example.clicked()) {
 			if (selected) selected->getMaterial("crate")->setDiffuseColor(OBDColor(1, 1, 1));
 
-			// Every object below the node whose box touches the line, starting with the closest one.
-			// getCollisionID gives only the identifiers of one node, without order
+			// Every object of the scene whose box touches the line, starting with the closest one. The scene
+			// nodes have the same function, to look only in what hangs from them
 			OBDLine line = engine->getRaycastFromScreenCoordinates(example.mouse());
-			std::vector<OBDObject*> touched = engine->getDefaultLayer()->getCollisions(line);
+			std::vector<OBDObject*> touched = engine->getCollisions(line);
 			selected = touched.empty() ? nullptr : touched[0];
 			if (selected) {
 				selected->getMaterial("crate")->setDiffuseColor(OBDColor(0.4, 1, 0.4));

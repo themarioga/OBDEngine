@@ -110,7 +110,7 @@ class OBDEntity {
 		virtual void refreshModelMatrix(glm::mat4);
 
 		/**
-		 * @brief update the box used to select this entity, if it has one. OBDSceneNode::getCollisionID does it
+		 * @brief It does nothing: the boxes are calculated when they are needed
 		 * 
 		 */
 		virtual void refreshBoundingBox();
@@ -129,9 +129,6 @@ class OBDEntity {
          */
         virtual TNode *getLastNode();
 	protected:
-		// Clears the parent of its dependents when it is destroyed
-		friend class OBDSceneNode;
-
 		/**
 		 * @brief Construct a new OBDEntity object
 		 * 
@@ -140,8 +137,6 @@ class OBDEntity {
 
 		// The matrix it is drawn with: its transformations and the ones of everything above it
 		glm::mat4 getWorldMatrix();
-
-		OBDSceneNode *parent;
 
 		// From parent to child: a vertex is scaled, rotated, moved, and then goes through the parent
         TNode* translationNode;

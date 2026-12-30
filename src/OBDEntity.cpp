@@ -11,10 +11,9 @@ OBDEntity::OBDEntity() {
 	inverse_model_matrix = glm::mat4(1.0f);
 
 	translationNode = new TNode(new TTransform());
+	translationNode -> setOwner(this);
 	rotationNode = new TNode(new TTransform(), translationNode);
 	scaleNode = new TNode(new TTransform(), rotationNode);
-
-	parent = nullptr;
 
 	refreshModelMatrix(parent_model_matrix);
 }
@@ -29,20 +28,16 @@ OBDEntity::OBDEntity(OBDSceneNode *p) {
 	inverse_model_matrix = glm::mat4(1.0f);
 
 	translationNode = new TNode(new TTransform());
+	translationNode -> setOwner(this);
 	rotationNode = new TNode(new TTransform(), translationNode);
 	scaleNode = new TNode(new TTransform(), rotationNode);
 
-	parent = p;
-    p -> registerDependent(this);
     p -> addChild(this);
 
 	refreshModelMatrix(parent_model_matrix);
 }
 
 OBDEntity::~OBDEntity() {
-	if (parent != nullptr) parent -> unregisterDependent(this);
-	parent = nullptr;
-
 	delete scaleNode;
 	delete rotationNode;
 	delete translationNode;

@@ -3,6 +3,8 @@
 
 #include "TEntity.h"
 
+class OBDEntity;
+
 class TNode {
     public:
         /**
@@ -100,9 +102,29 @@ class TNode {
          * @return TNode* parent.
          */
         TNode *getParent();
+
+        /**
+         * @brief return the nodes that hang from this one.
+         * 
+         */
+        const std::vector<TNode*> &getChildren();
+
+        /**
+         * @brief Set the entity of the public API that starts in this node. It must delete the node before it dies.
+         * 
+         */
+        void setOwner(OBDEntity *);
+
+        /**
+         * @brief return the entity of the public API that starts in this node.
+         * 
+         * @return OBDEntity* nullptr if there is none: the other nodes of the entity do not have it.
+         */
+        OBDEntity *getOwner();
     private:
         TEntity *entity;
         TNode *parent;
+        OBDEntity *owner;
         std::vector<TNode*> children;
         bool active;
 };

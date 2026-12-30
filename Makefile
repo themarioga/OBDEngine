@@ -8,7 +8,7 @@ DESTDIR ?=
 VIDEO ?= 1
 # Folders with the headers of glm, GLFW, FFmpeg and nlohmann/json, if they are not in the system ones
 DEPS ?=
-# Folder that contains aabbtree/AABB.h. The one of the tests works, but is slower with many boxes
+# Folder that contains aabbtree/AABB.h. The engine only uses its AABB, so the one of the tests is enough
 AABBTREE ?= tests/stubs
 CXX ?= g++
 CXXFLAGS ?= -O2

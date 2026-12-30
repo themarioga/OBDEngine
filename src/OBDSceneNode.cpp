@@ -2,36 +2,14 @@
 #include "OBDObject.h"
 
 OBDSceneNode::OBDSceneNode(TNode* parent) : OBDEntity() {
-	octree = aabb::Tree();
-
 	parent -> addChild(translationNode);
 }
 
 OBDSceneNode::OBDSceneNode(OBDSceneNode* parent) : OBDEntity(parent) {
-	octree = aabb::Tree();
-
     parent -> addChild(this);
 }
 
-OBDSceneNode::OBDSceneNode(TNode* parent, OBDSceneNode* owner) : OBDSceneNode(parent) {
-	this->parent = owner;
-	owner -> registerDependent(this);
-}
-
 OBDSceneNode::~OBDSceneNode() {
-	// The entities created under this node may outlive it
-	for (std::vector<OBDEntity*>::iterator i = dependents.begin(); i != dependents.end(); ++i) {
-		(*i)->parent = nullptr;
-	}
-	dependents.clear();
-}
-
-void OBDSceneNode::registerDependent(OBDEntity *e) {
-	dependents.push_back(e);
-}
-
-void OBDSceneNode::unregisterDependent(OBDEntity *e) {
-	dependents.erase(std::remove(dependents.begin(), dependents.end(), e), dependents.end());
 }
 
 void OBDSceneNode::addChild(OBDEntity *e) {
@@ -52,39 +30,6 @@ void OBDSceneNode::refreshModelMatrix(glm::mat4 parent) {
 	}
 }
 
-void OBDSceneNode::insertBoundingBox(u32 id, aabb::AABB box) {
-	octree.insertParticle(id, box.lowerBound, box.upperBound);
-}
-
-void OBDSceneNode::refreshBoundingBox(u32 id, aabb::AABB box) {
-	octree.updateParticle(id, box.lowerBound, box.upperBound);
-}
-
-void OBDSceneNode::removeBoundingBox(u32 id) {
-	octree.removeParticle(id);
-}
-
-std::vector<u32> OBDSceneNode::getCollisionID(OBDLine ray) {
-	// They, or any node above them, may have moved
-	for (std::vector<OBDEntity*>::iterator i = dependents.begin(); i != dependents.end(); ++i) {
-		(*i)->refreshBoundingBox();
-	}
-
-	aabb::Ray r;
-	r.rayStart = ray.start;
-	r.rayEnd = ray.end;
-
-	r.rayDirection = glm::normalize(ray.end - ray.start);
-	r.rayInverseDirection.x = 1.0f/r.rayDirection.x;
-	r.rayInverseDirection.y = 1.0f/r.rayDirection.y;
-	r.rayInverseDirection.z = 1.0f/r.rayDirection.z;
-	r.raySign.x = (r.rayInverseDirection.x < 0); 
-	r.raySign.y = (r.rayInverseDirection.y < 0); 
-	r.raySign.z = (r.rayInverseDirection.z < 0); 
-
-	return octree.query(r);
-}
-
 // Whether the line touches the box, and how far from its start: from 0 to 1
 static bool touches(const OBDLine &line, const aabb::AABB &box, f32 &distance) {
 	f32 enter = 0, leave = 1;
@@ -102,9 +47,32 @@ static bool touches(const OBDLine &line, const aabb::AABB &box, f32 &distance) {
 	return enter <= leave;
 }
 
-std::vector<OBDObject*> OBDSceneNode::getCollisions(OBDLine line) {
-	std::vector<std::pair<f32, OBDObject*>> found;
-	findCollisions(line, found);
+// With the distance to each object, from 0 to 1
+typedef std::vector<std::pair<f32, OBDObject*>> Collisions;
+
+static void addCollision(TNode *node, const OBDLine &line, Collisions &found) {
+	OBDObject *object = dynamic_cast<OBDObject*>(node->getOwner());
+	f32 distance;
+	if (object == nullptr || object->getID() == 0 || object->getMeshAmount() == 0) return;
+	if (touches(line, object->getBoundingBox(), distance)) found.push_back(std::make_pair(distance, object));
+}
+
+// The same nodes that TNode::draw goes through
+static void findCollisions(TNode *node, const OBDLine &line, Collisions &found) {
+	if (!node->getActive()) return;
+	if (node->getOwner() != nullptr) addCollision(node, line, found);
+	const std::vector<TNode*> &children = node->getChildren();
+	for (size_t i = 0; i < children.size(); i++) findCollisions(children[i], line, found);
+}
+
+static bool isHidden(TNode *node) {
+	for (; node != nullptr; node = node->getParent()) {
+		if (!node->getActive()) return true;
+	}
+	return false;
+}
+
+static std::vector<OBDObject*> sorted(Collisions &found) {
 	std::stable_sort(found.begin(), found.end(), [](const std::pair<f32, OBDObject*> &a, const std::pair<f32, OBDObject*> &b) {
 		return a.first < b.first;
 	});
@@ -114,14 +82,26 @@ std::vector<OBDObject*> OBDSceneNode::getCollisions(OBDLine line) {
 	return objects;
 }
 
-void OBDSceneNode::findCollisions(const OBDLine &line, std::vector<std::pair<f32, OBDObject*>> &found) {
-	for (std::vector<OBDEntity*>::iterator i = dependents.begin(); i != dependents.end(); ++i) {
-		if (!(*i)->getActive()) continue;
-		f32 distance;
-		if (OBDSceneNode *node = dynamic_cast<OBDSceneNode*>(*i)) {
-			node->findCollisions(line, found);
-		} else if (OBDObject *object = dynamic_cast<OBDObject*>(*i)) {
-			if (object->getID() && touches(line, object->getBoundingBox(), distance)) found.push_back(std::make_pair(distance, object));
-		}
+std::vector<u32> OBDSceneNode::getCollisionID(OBDLine line) {
+	std::vector<u32> ids;
+	if (isHidden(scaleNode)) return ids;
+
+	Collisions found;
+	const std::vector<TNode*> &below = scaleNode->getChildren();
+	for (size_t i = 0; i < below.size(); i++) {
+		if (below[i]->getActive()) addCollision(below[i], line, found);
 	}
+	const std::vector<OBDObject*> objects = sorted(found);
+	for (size_t i = 0; i < objects.size(); i++) ids.push_back(objects[i]->getID());
+	return ids;
+}
+
+std::vector<OBDObject*> OBDSceneNode::getCollisions(OBDLine line) {
+	return getCollisions(getFirstNode(), line);
+}
+
+std::vector<OBDObject*> OBDSceneNode::getCollisions(TNode *node, OBDLine line) {
+	Collisions found;
+	if (!isHidden(node)) findCollisions(node, line, found);
+	return sorted(found);
 }

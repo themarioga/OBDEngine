@@ -99,7 +99,11 @@ static void childFirst() {
 	CHECK(s.draw() == 4);
 	delete a;
 	CHECK(s.draw() == 2);
-	CHECK(n->getCollisionID(OBDLine()).size() == 1);
+	OBDLine line;
+	line.start = glm::vec3(0, 0, 100);
+	line.end = glm::vec3(0, 0, -100);
+	b->getMeshes()->begin()->second->setBoundingBox(glm::vec3(-1), glm::vec3(1));
+	CHECK(n->getCollisionID(line) == std::vector<u32>{8});
 	delete b;
 	delete n;
 	CHECK(s.draw() == 0);
@@ -1853,7 +1857,141 @@ static void opacity() {
 	s.end();
 }
 
-// The objects under other programs are also found from the default layer, that does not move them
+// The objects are found where they hang, whatever the way they got there
+static void selectionMoved() {
+	Scene s;
+	OBDSceneNode *a = s.engine->createSceneNode(), *b = s.engine->createSceneNode();
+	OBDObject *o = s.engine->createObject(a, 1, "data/glass.obj", true), *twin = s.engine->createObject(a, 1, "data/glass.obj", true);
+	twin->setPosition(glm::vec3(0, 0, 5));
+	OBDLine line;
+	line.start = glm::vec3(0.5, 0, 100);
+	line.end = glm::vec3(0.5, 0, -100);
+	typedef std::vector<OBDObject*> Objects;
+	typedef std::vector<u32> IDs;
+
+	// Repeated and changed identifiers
+	CHECK(a->getCollisions(line) == (Objects{twin, o}) && a->getCollisionID(line) == (IDs{1, 1}));
+	o->setID(7);
+	CHECK(a->getCollisionID(line) == (IDs{1, 7}));
+	twin->setID(0);
+	CHECK(a->getCollisionID(line) == (IDs{7}) && a->getCollisions(line) == (Objects{o}));
+	twin->setID(1);
+
+	// getCollisionID has the same rules
+	o->setActive(false);
+	CHECK(a->getCollisionID(line) == (IDs{1}));
+	o->setActive(true);
+	line.end.z = 3;
+	CHECK(a->getCollisionID(line) == (IDs{1}));
+	line.end.z = -100;
+	delete twin;
+
+	auto check = [&](OBDSceneNode *now, OBDSceneNode *before) {
+		CHECK(now->getCollisions(line) == (Objects{o}) && now->getCollisionID(line) == (IDs{7}));
+		CHECK(before->getCollisions(line).empty() && before->getCollisionID(line).empty());
+		before->setActive(false);
+		CHECK(s.engine->getCollisions(line) == (Objects{o}));
+		before->setActive(true);
+		now->setActive(false);
+		CHECK(s.engine->getCollisions(line).empty() && now->getCollisions(line).empty() && now->getCollisionID(line).empty());
+		now->setActive(true);
+	};
+	check(a, b);
+	b->addChild(o);
+	check(b, a);
+	a->addChild(o->getFirstNode());
+	check(a, b);
+	o->getFirstNode()->setParent(b->getLastNode());
+	check(b, a);
+	delete a;
+	CHECK(b->getCollisions(line) == (Objects{o}));
+
+	// An object that hangs from another one
+	OBDObject *held = s.engine->createObject(2, "data/glass.obj", true);
+	o->getLastNode()->addChild(held->getFirstNode());
+	held->setPosition(glm::vec3(0, 0, 5));
+	CHECK(b->getCollisions(line) == (Objects{held, o}) && b->getCollisionID(line) == (IDs{7}));
+
+	// Boxes, without identifier and of a mesh
+	o->setID(0);
+	o->setPosition(glm::vec3(5, 0, 0));
+	OBDMesh *mesh = o->getMeshes()->begin()->second;
+	mesh->translate(glm::vec3(0, 3, 0));
+	for (aabb::AABB box : {o->getBoundingBox(), mesh->getBoundingBox()}) {
+		CHECK(glm::distance(box.lowerBound, glm::vec3(4, 2, -1)) < 1e-4 && glm::distance(box.upperBound, glm::vec3(6, 4, 1)) < 1e-4);
+	}
+	delete b;
+	CHECK(s.engine->getCollisions(line).empty());
+	delete o;
+	delete held;
+	s.end();
+}
+
+// Random changes: always what hangs from the root, is not hidden and is touched
+static void selectionRandom() {
+	Scene s;
+	std::mt19937 random(5);
+	auto pick = [&](int n) { return (int) (random() % n); };
+	auto place = [&]() { return glm::vec3(pick(9) - 4, pick(9) - 4, pick(9) - 4); };
+	std::vector<OBDSceneNode*> nodes;
+	std::vector<OBDObject*> objects;
+	size_t most = 0;
+	for (int step = 0; step < 3000; step++) {
+		std::vector<OBDEntity*> all(nodes.begin(), nodes.end());
+		all.insert(all.end(), objects.begin(), objects.end());
+		OBDEntity *e = all.empty() ? nullptr : all[pick(all.size())];
+		OBDSceneNode *n = nodes.empty() ? s.engine->getDefaultLayer() : nodes[pick(nodes.size())];
+		switch (pick(8)) {
+			case 0: if (nodes.size() < 12) nodes.push_back(pick(8) ? s.engine->createSceneNode(n) : s.engine->createShaderedSceneNode("n", VERTEX, FRAGMENT)); break;
+			case 1: case 2: if (objects.size() < 30) objects.push_back(s.engine->createObject(n, pick(5), "data/glass.obj", false)); break;
+			case 3: if (e) e->setPosition(place()); break;
+			case 4: if (e) e->setRotation(10.f * place()); break;
+			case 5: if (e) e->setActive(pick(3)); break;
+			case 6: {
+				bool below = false;
+				for (TNode *i = n->getLastNode(); e && i; i = i->getParent()) below = below || i == e->getFirstNode();
+				if (!e || below) break;
+				if (pick(2)) n->addChild(e);
+				else e->getFirstNode()->setParent(n->getLastNode());
+				break;
+			}
+			case 7:
+				if (!e || pick(3)) break;
+				nodes.erase(std::remove(nodes.begin(), nodes.end(), e), nodes.end());
+				objects.erase(std::remove(objects.begin(), objects.end(), e), objects.end());
+				delete e;
+		}
+
+		OBDLine line;
+		// Not exactly over an edge of a box, where the rounding decides
+		const glm::vec3 through = place() + glm::vec3(0.23, 0.41, 0.37), direction = glm::normalize(place() + glm::vec3(0.13, 0.27, 0.31));
+		line.start = through - 500.f * direction;
+		line.end = through + 500.f * direction;
+		aabb::Ray ray;
+		ray.rayStart = line.start;
+		ray.rayInverseDirection = 1.f / direction;
+		std::set<OBDObject*> expected, found;
+		for (OBDObject *o : objects) {
+			TNode *i = o->getFirstNode();
+			while (i && i->getActive() && i != s.engine->getRootNode()) i = i->getParent();
+			if (i != s.engine->getRootNode() || !o->getID()) continue;
+			aabb::Tree box;
+			aabb::AABB b = o->getBoundingBox();
+			box.insertParticle(1, b.lowerBound, b.upperBound);
+			if (box.query(ray).size()) expected.insert(o);
+		}
+		std::vector<OBDObject*> result = s.engine->getCollisions(line);
+		found.insert(result.begin(), result.end());
+		CHECK(found.size() == result.size() && found == expected);
+		most = std::max(most, found.size());
+	}
+	CHECK(most > 3);
+	for (OBDObject *o : objects) delete o;
+	for (OBDSceneNode *n : nodes) delete n;
+	s.end();
+}
+
+// The objects under other programs do not hang from the default layer: they are found from the whole scene
 static void selectionShaded() {
 	Scene s;
 	OBDSceneNode *own = s.engine->createShaderedSceneNode("own", VERTEX, FRAGMENT), *below = s.engine->createSceneNode(own);
@@ -1866,16 +2004,16 @@ static void selectionShaded() {
 	line.start = glm::vec3(0.5, 0, 100);
 	line.end = glm::vec3(0.5, 0, -100);
 	typedef std::vector<OBDObject*> Objects;
-	CHECK(layer->getCollisions(line) == (Objects{b, a, c}) && own->getCollisions(line) == (Objects{b, c}));
-	CHECK(layer->getCollisionID(line).size() == 1);
+	CHECK(s.engine->getCollisions(line) == (Objects{b, a, c}) && own->getCollisions(line) == (Objects{b, c}));
+	CHECK(layer->getCollisions(line) == (Objects{a}) && layer->getCollisionID(line).size() == 1);
 	layer->setPosition(glm::vec3(10, 0, 0));
-	CHECK(layer->getCollisions(line) == (Objects{b, c}));
+	CHECK(s.engine->getCollisions(line) == (Objects{b, c}) && layer->getCollisions(line).empty());
 	layer->setPosition(glm::vec3(0, 0, 0));
 	own->setActive(false);
-	CHECK(layer->getCollisions(line) == (Objects{a}));
+	CHECK(s.engine->getCollisions(line) == (Objects{a}) && own->getCollisions(line).empty() && below->getCollisions(line).empty());
 	own->setActive(true);
 	delete own;
-	CHECK(layer->getCollisions(line) == (Objects{a}));
+	CHECK(s.engine->getCollisions(line) == (Objects{a}) && below->getCollisions(line) == (Objects{c}));
 	delete a;
 	delete b;
 	delete c;
@@ -2286,7 +2424,7 @@ int main(int argc, char **argv) {
 		{"shaderWarnings", shaderWarnings}, {"sharedMaterials", sharedMaterials}, {"materials", materials}, {"meshesPerMaterial", meshesPerMaterial}, {"textures", textures}, {"imageChannels", imageChannels},
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
-		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
+		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

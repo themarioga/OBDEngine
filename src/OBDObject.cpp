@@ -32,12 +32,6 @@ OBDObject::OBDObject(OBDSceneNode* p, u32 id, ResourceOBJ *obj, ResourceMTL *mtl
 	obj->freeGeometry();
 
 	ID = id;
-
-	parent = nullptr;
-	if (ID) refreshBoundingBox();
-	parent = p;
-
-	if (ID) p -> insertBoundingBox(ID, boundingBox);
 }
 
 OBDObject::~OBDObject() {
@@ -57,8 +51,6 @@ OBDObject::~OBDObject() {
 		delete *it;
 	}
 	ownedMaterials.clear();
-	
-	if (parent != nullptr && ID) parent -> removeBoundingBox(ID);
 }
 
 OBDMaterial *OBDObject::createMaterial(ResourceMTL *mtl, std::string name) {
@@ -69,23 +61,6 @@ OBDMaterial *OBDObject::createMaterial(ResourceMTL *mtl, std::string name) {
 	ownedMaterials.push_back(material);
 	materials->insert(std::pair<std::string, OBDMaterial*>(name, material));
 	return material;
-}
-
-void OBDObject::refreshBoundingBox() {
-	if (ID) {
-		meshes->begin()->second->refreshBoundingBox();
-		aabb::AABB matrix = meshes->begin()->second->getBoundingBox();
-		for (std::map<std::string, OBDMesh*>::iterator i = meshes->begin(); i != meshes->end(); ++i) {
-			i->second->refreshBoundingBox();
-			matrix.merge(matrix, i->second->getBoundingBox());
-		}
-		bool moved = matrix.lowerBound != boundingBox.lowerBound || matrix.upperBound != boundingBox.upperBound;
-		boundingBox = matrix;
-
-		if (parent != nullptr && moved) {
-			parent -> refreshBoundingBox(ID, boundingBox);
-		}
-	}
 }
 
 void OBDObject::refreshModelMatrix(glm::mat4 parent) {
@@ -148,10 +123,21 @@ std::map<std::string, OBDMaterial*> *OBDObject::getMaterials() {
 }
 
 aabb::AABB OBDObject::getBoundingBox() {
-	refreshBoundingBox();
-	return boundingBox;
+	if (meshes->empty()) {
+		const glm::vec3 position(getWorldMatrix()[3]);
+		return aabb::AABB(position, position);
+	}
+
+	std::map<std::string, OBDMesh*>::iterator i = meshes->begin();
+	aabb::AABB box = i->second->getBoundingBox();
+	for (++i; i != meshes->end(); ++i) box.merge(box, i->second->getBoundingBox());
+	return box;
 }
 
 u32 OBDObject::getID() {
 	return ID;
+}
+
+void OBDObject::setID(u32 id) {
+	ID = id;
 }

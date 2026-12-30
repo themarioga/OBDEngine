@@ -49,7 +49,7 @@ sudo apt install g++ make libglfw3-dev libgl-dev libglm-dev nlohmann-json3-dev \
 ```
 
 - Si las cabeceras están en otra carpeta: `make DEPS="/ruta/include /otra/ruta"`.
-- `aabbtree` no está en el repositorio. Por defecto se usa el sustituto de los tests, que guarda las cajas en una lista en vez de en un árbol: es más lento si hay muchas. Para usar la real: `make AABBTREE=/carpeta/que/contiene/aabbtree`.
+- `aabbtree` no está en el repositorio. Por defecto se usa el sustituto de los tests: el motor solo necesita su tipo `aabb::AABB`. Para usar la real: `make AABBTREE=/carpeta/que/contiene/aabbtree`.
 
 ## Cosas del motor que conviene saber
 

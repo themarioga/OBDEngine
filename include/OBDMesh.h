@@ -26,13 +26,7 @@ class OBDMesh : public OBDEntity {
         ~OBDMesh();
 
 		/**
-		 * @brief update this object's bounding box
-		 * 
-		 */
-		void refreshBoundingBox();
-
-		/**
-		 * @brief sets the bounding box
+		 * @brief sets the bounding box, before any transformation
          * 
          * @param min point
          * @param max point
@@ -75,9 +69,9 @@ class OBDMesh : public OBDEntity {
         TMesh* getMeshEntity();
 
 		/**
-		 * @brief Get the Bounding Box object
+		 * @brief Get the box that contains the mesh where it is now, in coordinates of the world
 		 * 
-		 * @return TNode* 
+		 * @return aabb::AABB 
 		 */
 		aabb::AABB getBoundingBox();
     private:
@@ -87,7 +81,6 @@ class OBDMesh : public OBDEntity {
 
 		glm::vec4 aabbMin;
 		glm::vec4 aabbMax;
-		aabb::AABB boundingBox;
 		
         glslMesh *mesh;
 };

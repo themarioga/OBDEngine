@@ -236,8 +236,7 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(std::string sN, std::string vs,
     registerShaderProgram(sN, p);
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), rootNode);
 	shaderNodes.push_back(t);
-	// It is not below the default layer, so it does not follow it, but its objects are searched from there
-	return new OBDSceneNode(t, defaultSceneNode);
+	return new OBDSceneNode(t);
 }
 
 OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string sN, std::string vs, std::string fs) {
@@ -248,7 +247,7 @@ OBDSceneNode *OBDEngine::createShaderedSceneNode(OBDSceneNode *pa, std::string s
     registerShaderProgram(sN, p);
 	TNode *t = new TNode(new TShaderSwapper(p->getShaderProgram()), pa->getLastNode());
 	shaderNodes.push_back(t);
-	return new OBDSceneNode(t, pa);
+	return new OBDSceneNode(t);
 }
 
 void OBDEngine::loadObjectTexturesFromMTL(OBDObject *obj, ResourceMTL *mtl, bool sync) {
@@ -382,6 +381,11 @@ TNode* OBDEngine::getRootNode() {
 
 OBDSceneNode* OBDEngine::getDefaultLayer() {
     return defaultSceneNode;
+}
+
+std::vector<OBDObject*> OBDEngine::getCollisions(OBDLine line) {
+    if (rootNode == nullptr) return std::vector<OBDObject*>();
+    return OBDSceneNode::getCollisions(rootNode, line);
 }
 
 ResourceManager *OBDEngine::getResourceManager() {
