@@ -145,7 +145,7 @@ void main(){
     }
 
 	if (tex.haveAlphaTexture == 1){
-		finalColor.a = 1-texture(textureAlpha, vertexUV_out).r;
+		finalColor.a = texture(textureAlpha, vertexUV_out).r; // Opaco en blanco, como map_d
 	} else {
 		finalColor.a = 1;
 	}

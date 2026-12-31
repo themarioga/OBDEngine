@@ -14,8 +14,8 @@ def png(name, w, h, channels, pixel):
 for c in range(1, 5):
     png('gray%d.png' % c if c < 3 else 'color%d.png' % c, 5, 3, c, lambda x, y: [40 * x + 20] * c)
 png('checker.png', 32, 32, 3, lambda x, y: (230, 220, 90) if (x // 4 + y // 4) % 2 else (40, 70, 160))
-# map_d: white is transparent
-png('holes.png', 32, 32, 1, lambda x, y: [150 if (x // 8 + y // 8) % 2 else 40])
+# map_d: white is opaque
+png('holes.png', 32, 32, 1, lambda x, y: [105 if (x // 8 + y // 8) % 2 else 215])
 png('height.png', 32, 32, 1, lambda x, y: [int(127 + 60 * math.sin(x / 4) + 50 * math.cos(y / 5))])
 # Not square, and different in each direction
 png('wide.png', 40, 20, 1, lambda x, y: [int(127 + 70 * math.sin(x / 3) + 50 * math.cos(y / 2))])

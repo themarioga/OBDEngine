@@ -97,10 +97,10 @@ def ground(x, y):
     return mix((0.45, 0.42, 0.4), (0.95, 0.95, 1), (h - 0.65) * 6 + noise * 4)
 
 png('crate.png', 64, 64, 3, crate)
-# map_Ka: the dark parts receive less light. map_Ks: only the white parts shine. map_d: white is transparent
+# map_Ka: the dark parts receive less light. map_Ks: only the white parts shine. map_d: white is opaque
 png('occlusion.png', 64, 64, 1, lambda x, y: [min(1, 0.25 + min(x % 16, y % 16, 15 - x % 16, 15 - y % 16) / 5)])
 png('specular.png', 64, 64, 1, lambda x, y: [(x // 8 + y // 8) % 2])
-png('holes.png', 64, 64, 1, lambda x, y: [0 if min(x % 16, y % 16) < 4 else 0.85])
+png('holes.png', 64, 64, 1, lambda x, y: [1 if min(x % 16, y % 16) < 4 else 0.15])
 png('height.png', 64, 64, 1, lambda x, y: [height(x, y)])
 png('ground.png', 256, 256, 3, ground)
 
