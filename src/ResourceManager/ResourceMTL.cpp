@@ -22,6 +22,8 @@ void ResourceMTL::load(const char *path) {
         throw OBDError(std::string("no se pudo abrir el fichero ") + path);
     }
 
+    for (const std::string &w : loader.warnings) std::cerr << "Aviso: " << w << std::endl;
+
 	std::string p(path);
 
 	size_t last = p.rfind("/");

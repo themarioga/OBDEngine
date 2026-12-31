@@ -23,6 +23,12 @@
 // Math.h - STD math Library
 #include <math.h>
 
+// Stdlib.h - strtof and strtol
+#include <stdlib.h>
+
+// Stdexcept - Base of the errors
+#include <stdexcept>
+
 // Print progress to console while loading (large models)
 // #define OBJL_CONSOLE_OUTPUT
 
@@ -36,6 +42,13 @@
 //	is needed and used for the OBJ Model Loader
 namespace NAMESPACE
 {
+	// The file has something that cannot be read. The message says the file and the line
+	class LoadError : public std::runtime_error
+	{
+	public:
+		explicit LoadError(const std::string& message) : std::runtime_error(message) {}
+	};
+
 	// Structure: Vector2
 	//
 	// Description: A 2D Vector that Holds Positional Data
@@ -394,16 +407,69 @@ namespace NAMESPACE
 			return "";
 		}
 
-		// Get element at given index position
-		template <class T>
-		inline const T & getElement(const std::vector<T> &elements, std::string &index)
+		inline bool isBlank(char c)
 		{
-			int idx = std::stoi(index);
-			if (idx < 0)
-				idx = int(elements.size()) + idx;
-			else
-				idx--;
-			return elements[idx];
+			return c == ' ' || c == '\t';
+		}
+
+		// If there is nothing else in the line
+		inline bool isEnd(const char *&text)
+		{
+			while (isBlank(*text))
+				text++;
+			return *text == 0 || *text == '#';
+		}
+
+		// Read the next number of a line and go on to what follows. If it is not a number, return false
+		inline bool readNumber(const char *&text, float &value)
+		{
+			if (isEnd(text))
+				return false;
+			char *end;
+			const float number = strtof(text, &end);
+			if (end == text || (*end != 0 && !isBlank(*end)))
+				return false;
+			value = number;
+			text = end;
+			return true;
+		}
+
+		// The same with the number of an element of a face, that counts from 1 or, if it is negative,
+		// from the last one. It returns the position from 0, or -1 if it is not a number or there is no such element
+		inline long readIndex(const char *&text, size_t amount)
+		{
+			char *end;
+			// strtol skips the blanks
+			if (isBlank(*text))
+				return -1;
+			long number = strtol(text, &end, 10);
+			if (end == text)
+				return -1;
+			text = end;
+			if (number < 0 && number >= -long(amount))
+				return long(amount) + number;
+			return number > 0 && number <= long(amount) ? number - 1 : -1;
+		}
+
+		// The next line, without the end of the ones written in Windows
+		inline bool readLine(std::ifstream &file, std::string &line)
+		{
+			if (!std::getline(file, line))
+				return false;
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
+			return true;
+		}
+
+		// After the first word of a line
+		inline const char *afterToken(const std::string &line)
+		{
+			const char *text = line.c_str();
+			while (isBlank(*text))
+				text++;
+			while (*text != 0 && !isBlank(*text))
+				text++;
+			return text;
 		}
 	}
 
@@ -429,10 +495,12 @@ namespace NAMESPACE
 		//
 		// If the file is unable to be found
 		// or unable to be loaded return false
+		//
+		// If its geometry is wrong, throw a LoadError
 		bool LoadFile(std::string Path, bool triangulation = false)
 		{
 			// If the file is not an .obj file return false
-			if (Path.substr(Path.size() - 4, 4) != ".obj")
+			if (Path.size() < 4 || Path.substr(Path.size() - 4, 4) != ".obj")
 				return false;
 
 
@@ -442,6 +510,7 @@ namespace NAMESPACE
 				return false;
 
 			LoadedMeshes.clear();
+			ignoredFaces = 0;
 
 			std::vector<Vector3> Positions;
 			std::vector<Vector2> TCoords;
@@ -472,8 +541,13 @@ namespace NAMESPACE
 			#endif
 
 			std::string curline;
-			while (std::getline(file, curline))
+			size_t line = 0;
+			auto fail = [&](const std::string &what) {
+				throw LoadError(Path + ":" + std::to_string(line) + ": " + what + ": '" + curline + "'");
+			};
+			while (algorithm::readLine(file, curline))
 			{
+				line++;
 				const std::string token = algorithm::firstToken(curline);
 
 				#ifdef OBJL_CONSOLE_OUTPUT
@@ -551,38 +625,31 @@ namespace NAMESPACE
 				// Generate a Vertex Position
 				if (token == "v")
 				{
-					std::vector<std::string> spos;
 					Vector3 vpos;
-					algorithm::split(algorithm::tail(curline), spos, " ");
-
-					vpos.X = std::stof(spos[0]);
-					vpos.Y = std::stof(spos[1]);
-					vpos.Z = std::stof(spos[2]);
+					const char *text = algorithm::afterToken(curline);
+					if (!algorithm::readNumber(text, vpos.X) || !algorithm::readNumber(text, vpos.Y) || !algorithm::readNumber(text, vpos.Z))
+						fail("un vertice necesita tres numeros");
 
 					Positions.push_back(vpos);
 				}
 				// Generate a Vertex Texture Coordinate
 				if (token == "vt")
 				{
-					std::vector<std::string> stex;
 					Vector2 vtex;
-					algorithm::split(algorithm::tail(curline), stex, " ");
-
-					vtex.X = std::stof(stex[0]);
-					vtex.Y = std::stof(stex[1]);
+					const char *text = algorithm::afterToken(curline);
+					// The second one is optional
+					if (!algorithm::readNumber(text, vtex.X) || (!algorithm::isEnd(text) && !algorithm::readNumber(text, vtex.Y)))
+						fail("una coordenada de textura necesita uno o dos numeros");
 
 					TCoords.push_back(vtex);
 				}
 				// Generate a Vertex Normal;
 				if (token == "vn")
 				{
-					std::vector<std::string> snor;
 					Vector3 vnor;
-					algorithm::split(algorithm::tail(curline), snor, " ");
-
-					vnor.X = std::stof(snor[0]);
-					vnor.Y = std::stof(snor[1]);
-					vnor.Z = std::stof(snor[2]);
+					const char *text = algorithm::afterToken(curline);
+					if (!algorithm::readNumber(text, vnor.X) || !algorithm::readNumber(text, vnor.Y) || !algorithm::readNumber(text, vnor.Z))
+						fail("una normal necesita tres numeros");
 
 					Normals.push_back(vnor);
 				}
@@ -593,7 +660,15 @@ namespace NAMESPACE
 					vVerts.clear();
 
 					// Generate the vertices
-					GenVerticesFromRawOBJ(vVerts, Positions, TCoords, Normals, curline);
+					if (!GenVerticesFromRawOBJ(vVerts, Positions, TCoords, Normals, curline))
+						fail("la cara no se entiende o usa un vertice que no existe");
+
+					// A point or a line
+					if (vVerts.size() < 3)
+					{
+						ignoredFaces++;
+						continue;
+					}
 
 					if (triangulation)
 					{
@@ -745,7 +820,7 @@ namespace NAMESPACE
 		bool LoadMaterials(std::string path)
 		{
 			// If the file is not a material file return false
-			if (path.substr(path.size() - 4, path.size()) != ".mtl")
+			if (path.size() < 4 || path.substr(path.size() - 4, path.size()) != ".mtl")
 				return false;
 
 			std::ifstream file(path);
@@ -760,8 +835,14 @@ namespace NAMESPACE
 
 			// Go through each line looking for material variables
 			std::string curline;
-			while (std::getline(file, curline))
+			size_t line = 0;
+			// Without one of its values, a material can be used: it keeps the default one
+			auto warn = [&]() {
+				warnings.push_back(path + ":" + std::to_string(line) + ": no se entiende '" + curline + "'");
+			};
+			while (algorithm::readLine(file, curline))
 			{
+				line++;
 				// new material and material name
 				if (algorithm::firstToken(curline) == "newmtl")
 				{
@@ -801,61 +882,55 @@ namespace NAMESPACE
 				// Ambient Color
 				if (algorithm::firstToken(curline) == "Ka")
 				{
-					std::vector<std::string> temp;
-					algorithm::split(algorithm::tail(curline), temp, " ");
-
-					if (temp.size() != 3)
-						continue;
-
-					tempMaterial.Ka.X = std::stof(temp[0]);
-					tempMaterial.Ka.Y = std::stof(temp[1]);
-					tempMaterial.Ka.Z = std::stof(temp[2]);
+					if (!ReadColor(curline, tempMaterial.Ka))
+						warn();
 				}
 				// Diffuse Color
 				if (algorithm::firstToken(curline) == "Kd")
 				{
-					std::vector<std::string> temp;
-					algorithm::split(algorithm::tail(curline), temp, " ");
-
-					if (temp.size() != 3)
-						continue;
-
-					tempMaterial.Kd.X = std::stof(temp[0]);
-					tempMaterial.Kd.Y = std::stof(temp[1]);
-					tempMaterial.Kd.Z = std::stof(temp[2]);
+					if (!ReadColor(curline, tempMaterial.Kd))
+						warn();
 				}
 				// Specular Color
 				if (algorithm::firstToken(curline) == "Ks")
 				{
-					std::vector<std::string> temp;
-					algorithm::split(algorithm::tail(curline), temp, " ");
-
-					if (temp.size() != 3)
-						continue;
-
-					tempMaterial.Ks.X = std::stof(temp[0]);
-					tempMaterial.Ks.Y = std::stof(temp[1]);
-					tempMaterial.Ks.Z = std::stof(temp[2]);
+					if (!ReadColor(curline, tempMaterial.Ks))
+						warn();
 				}
 				// Specular Exponent
 				if (algorithm::firstToken(curline) == "Ns")
 				{
-					tempMaterial.Ns = std::stof(algorithm::tail(curline));
+					const char *text = algorithm::afterToken(curline);
+					if (!algorithm::readNumber(text, tempMaterial.Ns))
+						warn();
 				}
 				// Optical Density
 				if (algorithm::firstToken(curline) == "Ni")
 				{
-					tempMaterial.Ni = std::stof(algorithm::tail(curline));
+					const char *text = algorithm::afterToken(curline);
+					if (!algorithm::readNumber(text, tempMaterial.Ni))
+						warn();
 				}
 				// Dissolve
 				if (algorithm::firstToken(curline) == "d")
 				{
-					tempMaterial.d = std::stof(algorithm::tail(curline));
+					// With -halo, the opacity depends on the angle: it is used in the whole face
+					std::string value = algorithm::tail(curline);
+					if (algorithm::firstToken(value) == "-halo")
+						value = algorithm::tail(value);
+					const char *text = value.c_str();
+					if (!algorithm::readNumber(text, tempMaterial.d))
+						warn();
 				}
 				// Illumination
 				if (algorithm::firstToken(curline) == "illum")
 				{
-					tempMaterial.illum = std::stoi(algorithm::tail(curline));
+					const char *text = algorithm::afterToken(curline);
+					float illum;
+					if (algorithm::readNumber(text, illum) && illum >= 0 && illum <= 10)
+						tempMaterial.illum = int(illum);
+					else
+						warn();
 				}
 				// Ambient Texture Map
 				if (algorithm::firstToken(curline) == "map_Ka")
@@ -909,116 +984,104 @@ namespace NAMESPACE
 		std::vector<Material> LoadedMaterials;
 		// Material path
 		std::string pathToMaterial;
+		// Faces of the last file with less than three corners
+		size_t ignoredFaces = 0;
+		// Lines of the materials that have not been understood
+		std::vector<std::string> warnings;
 
 	private:
+		// Three numbers, or one for the three. The ones with a name (spectral, xyz) are not supported
+		static bool ReadColor(const std::string &curline, Vector3 &color)
+		{
+			const char *text = algorithm::afterToken(curline);
+			Vector3 value;
+			if (!algorithm::readNumber(text, value.X))
+				return false;
+			if (algorithm::isEnd(text))
+				value.Y = value.Z = value.X;
+			else if (!algorithm::readNumber(text, value.Y) || !algorithm::readNumber(text, value.Z))
+				return false;
+			color = value;
+			return true;
+		}
+
 		// Generate vertices from a list of positions, 
-		//	tcoords, normals and a face line
-		void GenVerticesFromRawOBJ(std::vector<Vertex>& oVerts,
+		//	tcoords, normals and a face line: v, v/vt, v//vn or v/vt/vn for each corner.
+		//	If some of them does not exist, return false
+		bool GenVerticesFromRawOBJ(std::vector<Vertex>& oVerts,
 			const std::vector<Vector3>& iPositions,
 			const std::vector<Vector2>& iTCoords,
 			const std::vector<Vector3>& iNormals,
-			std::string icurline)
+			const std::string& icurline)
 		{
-			std::vector<std::string> sface, svert;
-			Vertex vVert;
-			algorithm::split(algorithm::tail(icurline), sface, " ");
-
 			bool noNormal = false;
 
-			// For every given vertex do this
-			for (int i = 0; i < int(sface.size()); i++)
+			const char *text = algorithm::afterToken(icurline);
+			while (!algorithm::isEnd(text))
 			{
-				// See What type the vertex is.
-				int vtype;
+				Vertex vVert;
+				long index = algorithm::readIndex(text, iPositions.size());
+				if (index < 0)
+					return false;
+				vVert.Position = iPositions[index];
 
-				algorithm::split(sface[i], svert, "/");
-
-				// Check for just position - v1
-				if (svert.size() == 1)
+				if (*text == '/' && *++text != '/' && *text != 0 && !algorithm::isBlank(*text))
 				{
-					// Only position
-					vtype = 1;
+					index = algorithm::readIndex(text, iTCoords.size());
+					if (index < 0)
+						return false;
+					vVert.TextureCoordinate = iTCoords[index];
 				}
 
-				// Check for position & texture - v1/vt1
-				if (svert.size() == 2)
+				if (*text == '/' && *++text != 0 && !algorithm::isBlank(*text))
 				{
-					// Position & Texture
-					vtype = 2;
+					index = algorithm::readIndex(text, iNormals.size());
+					if (index < 0)
+						return false;
+					vVert.Normal = iNormals[index];
 				}
-
-				// Check for Position, Texture and Normal - v1/vt1/vn1
-				// or if Position and Normal - v1//vn1
-				if (svert.size() == 3)
+				else
 				{
-					if (svert[1] != "")
-					{
-						// Position, Texture, and Normal
-						vtype = 4;
-					}
-					else
-					{
-						// Position & Normal
-						vtype = 3;
-					}
-				}
-
-				// Calculate and store the vertex
-				switch (vtype)
-				{
-				case 1: // P
-				{
-					vVert.Position = algorithm::getElement(iPositions, svert[0]);
-					vVert.TextureCoordinate = Vector2(0, 0);
 					noNormal = true;
-					oVerts.push_back(vVert);
-					break;
 				}
-				case 2: // P/T
-				{
-					vVert.Position = algorithm::getElement(iPositions, svert[0]);
-					vVert.TextureCoordinate = algorithm::getElement(iTCoords, svert[1]);
-					noNormal = true;
-					oVerts.push_back(vVert);
-					break;
-				}
-				case 3: // P//N
-				{
-					vVert.Position = algorithm::getElement(iPositions, svert[0]);
-					vVert.TextureCoordinate = Vector2(0, 0);
-					vVert.Normal = algorithm::getElement(iNormals, svert[2]);
-					oVerts.push_back(vVert);
-					break;
-				}
-				case 4: // P/T/N
-				{
-					vVert.Position = algorithm::getElement(iPositions, svert[0]);
-					vVert.TextureCoordinate = algorithm::getElement(iTCoords, svert[1]);
-					vVert.Normal = algorithm::getElement(iNormals, svert[2]);
-					oVerts.push_back(vVert);
-					break;
-				}
-				default:
-				{
-					break;
-				}
-				}
+
+				if (*text != 0 && !algorithm::isBlank(*text))
+					return false;
+				oVerts.push_back(vVert);
 			}
 
 			// take care of missing normals
 			// these may not be truly acurate but it is the 
 			// best they get for not compiling a mesh with normals	
-			if (noNormal)
+			if (noNormal && oVerts.size() >= 3)
 			{
-				Vector3 A = oVerts[0].Position - oVerts[1].Position;
-				Vector3 B = oVerts[2].Position - oVerts[1].Position;
-
-				Vector3 normal = math::CrossV3(A, B);
+				double n[3];
+				FaceNormal(oVerts, n);
+				const double length = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+				const Vector3 normal = length > 0 ? Vector3(n[0] / length, n[1] / length, n[2] / length) : Vector3();
 
 				for (int i = 0; i < int(oVerts.size()); i++)
 				{
 					oVerts[i].Normal = normal;
 				}
+			}
+			return true;
+		}
+
+		// Normal of the whole face, with Newell's method: it does not depend on which corner is the first.
+		// It looks at whoever sees them counterclockwise, and its length is twice the area
+		static void FaceNormal(const std::vector<Vertex>& corners, double n[3])
+		{
+			n[0] = n[1] = n[2] = 0;
+			const Vector3& o = corners[0].Position;
+			for (size_t i = 1; i + 1 < corners.size(); i++)
+			{
+				const Vector3 &p = corners[i].Position, &q = corners[i + 1].Position;
+				const double u[] = {(double)p.X - o.X, (double)p.Y - o.Y, (double)p.Z - o.Z};
+				const double v[] = {(double)q.X - o.X, (double)q.Y - o.Y, (double)q.Z - o.Z};
+				n[0] += u[1] * v[2] - u[2] * v[1];
+				n[1] += u[2] * v[0] - u[0] * v[2];
+				n[2] += u[0] * v[1] - u[1] * v[0];
 			}
 		}
 
@@ -1040,18 +1103,8 @@ namespace NAMESPACE
 		{
 			const size_t amount = corners.size();
 
-			// Normal of the whole face, with Newell's method. Its length is twice the area
-			double n[3] = {0, 0, 0};
-			const Vector3& o = corners[0].Position;
-			for (size_t i = 1; i + 1 < amount; i++)
-			{
-				const Vector3 &p = corners[i].Position, &q = corners[i + 1].Position;
-				const double u[] = {(double)p.X - o.X, (double)p.Y - o.Y, (double)p.Z - o.Z};
-				const double v[] = {(double)q.X - o.X, (double)q.Y - o.Y, (double)q.Z - o.Z};
-				n[0] += u[1] * v[2] - u[2] * v[1];
-				n[1] += u[2] * v[0] - u[0] * v[2];
-				n[2] += u[0] * v[1] - u[1] * v[0];
-			}
+			double n[3];
+			FaceNormal(corners, n);
 			const double margin = 1e-6 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 
 			bool concave = false;

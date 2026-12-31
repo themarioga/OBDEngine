@@ -30,9 +30,18 @@ void ResourceOBJ::load(const char *path) {
     setIdentifier(path);
     objl::Loader loader;
     
-    bool loadout = loader.LoadFile(path);
+    bool loadout;
+    try {
+        loadout = loader.LoadFile(path);
+    } catch (const objl::LoadError &e) {
+        throw OBDError(e.what());
+    }
     if (!loadout) {
         throw OBDError(std::string("no se pudo abrir el fichero ") + path);
+    }
+
+    if (loader.ignoredFaces > 0) {
+        std::cerr << "Aviso: " << path << " tiene " << loader.ignoredFaces << " caras de menos de tres vertices, que no se dibujan" << std::endl;
     }
 
     defaultMaterialPath = loader.pathToMaterial;

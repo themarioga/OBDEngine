@@ -92,6 +92,19 @@ static void checkMaterials() {
 	}
 }
 
+// Without normals in the file, the ones of each face look at whoever sees its corners counterclockwise
+static void checkNormals() {
+	objl::Loader loader;
+	CHECK(loader.LoadFile("data/nonormals.obj") && loader.LoadedMeshes.size() == 2);
+	// A cube around the origin: outwards
+	CHECK(loader.LoadedMeshes[0].Vertices.size() == 24);
+	for (auto &v : loader.LoadedMeshes[0].Vertices) {
+		CHECK(objl::math::DotV3(v.Position, v.Normal) > 0 && std::abs(objl::math::MagnitudeV3(v.Normal) - 1) < 1e-5);
+	}
+	// The first corner goes inwards, or the first three are in a line
+	for (auto &v : loader.LoadedMeshes[1].Vertices) CHECK(v.Normal == objl::Vector3(0, 0, 1));
+}
+
 int main() {
 	START();
 	summary("m", "data/m.obj");
@@ -103,6 +116,7 @@ int main() {
 	checkPolygons();
 	checkConcave();
 	checkMaterials();
+	checkNormals();
 	checkGrid(250);
 	checkGrid(300); // More than 65536 vertices
 	PASS();

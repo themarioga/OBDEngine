@@ -5,8 +5,11 @@
 #include "Graphics/TCubemapTexture.h"
 #include "Graphics/Frustum.h"
 
+#include <chrono>
+#include <fstream>
 #include <random>
 #include <set>
+#include <thread>
 
 #include "Graphics/TParticleSystem.h"
 #include "check.h"
@@ -2508,6 +2511,107 @@ static void materialNames() {
 }
 
 // The first one keeps the name, and none of them is lost
+// What is wrong in a file is told with its line, and nothing out of the lists is read
+static void brokenFiles() {
+	const std::string path = "build/broken.obj", start = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\no a\n";
+	auto load = [&](std::string text, std::string file) {
+		std::ofstream(file, std::ios::binary) << text;
+		std::string error;
+		try {
+			if (file.substr(file.size() - 4) == ".obj") ResourceOBJ().load(file.c_str());
+			else ResourceMTL().load(file.c_str());
+		} catch (OBDError &e) {
+			error = e.what();
+		}
+		return error;
+	};
+	std::stringstream messages;
+	std::streambuf *previous = std::cerr.rdbuf(messages.rdbuf());
+
+	for (std::string face : {"1 2 9", "0 1 2", "1 2 -4", "1 2 x", "1/2 2/1 3/1", "1//1 2//1 3//2", "1/1/1/1 2 3", "1 2 3x", "1 2 99999999999999999999"}) {
+		CHECK(load(start + "f " + face + "\n", path).find(path + ":7: ") == 0);
+	}
+	for (std::string line : {"v 0 0", "v 0 0 a", "v", "vt", "vt a", "vt 0 a", "vn 0 1", "v 1,5 0 0"}) {
+		CHECK(load(start + line + "\nf 1 2 3\n", path).find(path + ":7: ") == 0);
+	}
+	for (std::string good : {"f 1 2 3", "f -3 -2 -1", "f 1/1 2/1 3/1", "f 1//1 2//1 3//1", "f 1/1/1 2/1/1 3/1/1", "f 1/ 2/ 3/", "f  1\t2  3 # face",
+		"vt 0.5\nf 1/2 2/2 3/2", "v 0 0 0 1 1 1\nf 1 2 4 3"}) {
+		CHECK(load(start + good + "\n", path) == "");
+	}
+	CHECK(messages.str().find("Aviso") == std::string::npos);
+	CHECK(load(start + "f 1 2 3\nf 1 2\nf 1\nf\n", path) == "" && messages.str().find("tiene 3 caras") != std::string::npos);
+
+	// In a material they are warnings
+	messages.str("");
+	const std::string mtl = "build/broken.mtl";
+	std::ofstream(mtl) << "newmtl a\nKd 0.5\nKa spectral x.rfl\nKs 1 0\nd -halo 0.5\nNs\nNi x\nillum z\nnewmtl b\nKd  1  0.5\t0 # color\nd 0.25\n";
+	ResourceMTL m;
+	m.load(mtl.c_str());
+	ResourceMaterial *a = m.getResource()->at("a"), *b = m.getResource()->at("b");
+	CHECK(a->diffuseColor == glm::vec3(0.5) && a->ambientColor == glm::vec3(1) && a->dissolve == 0.5f);
+	CHECK(b->diffuseColor == glm::vec3(1, 0.5, 0) && b->dissolve == 0.25f);
+	int warnings = 0;
+	for (size_t i = messages.str().find("Aviso"); i != std::string::npos; i = messages.str().find("Aviso", i + 1)) warnings++;
+	CHECK(warnings == 5 && messages.str().find(mtl + ":3: ") != std::string::npos);
+
+	// Files with random changes: they are loaded, or it is an OBDError
+	const std::string random[] = {start + "usemtl x\nf 1/1/1 2/1/1 3/1/1\nf 1 2 3\ng b\nusemtl y\nf -3//1 -2//1 -1//1\n",
+		"newmtl a\nKa 1 1 1\nKd 1 0.5 0\nKs 0 0 0\nNs 10\nNi 1\nd 1\nillum 2\nmap_Kd t.png\nnewmtl b\nd -halo 0.5\n"};
+	std::mt19937 dice(7);
+	int right = 0;
+	for (int i = 0; i < 2000; i++) {
+		std::string text = random[i % 2];
+		for (int k = dice() % 4; k >= 0; k--) {
+			const size_t at = dice() % text.size();
+			switch (dice() % 4) {
+				case 0: text[at] = "0123456789-/ .#ex\n"[dice() % 18]; break;
+				case 1: text.erase(at, 1 + dice() % 5); break;
+				case 2: text.insert(at, std::to_string((int) dice())); break;
+				case 3: text[at] = dice() % 256; break;
+			}
+			if (text.empty()) text = " ";
+		}
+		right += load(text, i % 2 ? mtl : path) == "";
+	}
+	CHECK(right > 1000 && right < 2000);
+
+	// Also from another thread
+	std::ofstream(path) << start << "f 1 2 9\n";
+	Scene s;
+	ResourceManager *r = s.engine->getResourceManager();
+	r->loadResource(path, false);
+	std::string error;
+	for (int i = 0; i < 1000 && error.empty(); i++) {
+		try { r->Update(); } catch (OBDError &e) { error = e.what(); }
+		std::this_thread::sleep_for(std::chrono::milliseconds(2));
+	}
+	CHECK(error.find(path + ":7: ") != std::string::npos);
+	s.end();
+	std::cerr.rdbuf(previous);
+}
+
+// A file written in Windows gives the same as in Linux
+static void windowsFiles() {
+	const std::string obj = "mtllib windows.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\no a\nusemtl red\nf 1 2 3\n", mtl = "newmtl red\nKd 1 0 0\nmap_Kd t.png\n";
+	auto write = [](std::string path, std::string text, bool windows) {
+		std::ofstream f(path, std::ios::binary);
+		for (char c : text) {
+			if (c == '\n' && windows) f << '\r';
+			f << c;
+		}
+	};
+	for (int i = 0; i < 4; i++) {
+		write("build/windows.obj", obj, i & 1);
+		write("build/windows.mtl", mtl, i & 2);
+		ResourceOBJ o;
+		o.load("build/windows.obj");
+		ResourceMTL m;
+		m.load(o.getDefaultMaterialPath().c_str());
+		CHECK(o.getMeshes()->at("a")->defaultMaterialName == "red");
+		CHECK(m.getResource()->at("red")->diffuseTextureMap == "build/t.png");
+	}
+}
+
 static void repeatedNames() {
 	Scene s;
 	OBDObject *o = s.engine->createObject(1, "data/repeated.obj", false);
@@ -2750,7 +2854,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"windowsFiles", windowsFiles}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {
