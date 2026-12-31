@@ -41,6 +41,35 @@ class OBDVideo {
 		 * 
 		 */
 		void setLoop(bool);
+
+		/**
+		 * @brief Place it on the screen, instead of filling it. It is kept when the size of the window changes
+		 * 
+		 * @param center in pixels from the top left corner of the window, as in OBDImage::setScreenPosition
+		 * @param size in pixels. See getSize
+		 * @param z from -1 (behind the scene) to 1 (in front of it)
+		 */
+		void setScreenPosition(glm::vec2 center, glm::vec2 size, f32 z = 0.9);
+
+		/**
+		 * @brief Fill the screen again, as when it is created
+		 * 
+		 */
+		void setFullScreen();
+
+		/**
+		 * @brief Get the size of the video in its file, in pixels: to keep its proportions
+		 * 
+		 */
+		glm::vec2 getSize();
+
+		/**
+		 * @brief Show or hide it. While it is hidden it does not advance, and then it goes on from where it was
+		 * 
+		 */
+		void setActive(bool);
+
+		bool getActive();
 	private:
 		void open(std::string path);
 		void release();

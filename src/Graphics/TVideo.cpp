@@ -69,7 +69,7 @@ TVideo::TVideo(GLuint pID, VideoData *d){
 	mvpID = glGetUniformLocation(programID, "MVP");
 	textureID = glGetUniformLocation(programID, "videoTexture");
 	
-	mvp = glm::ortho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
+	setFullScreen();
 }
 
 TVideo::~TVideo(){
@@ -82,6 +82,8 @@ TVideo::~TVideo(){
 void TVideo::beginDraw(){
 	cache.flushAll();
 	if (play) advance();
+	// The window may have changed since it was placed
+	if (placed && screenSize != cache.getScreenSize()) refreshMatrix();
 	TCache::OwnProgram own(cache, programID);
 	
 	glUniformMatrix4fv(mvpID, 1, GL_FALSE, glm::value_ptr(mvp));
@@ -223,6 +225,31 @@ void TVideo::setPlay(bool p){
 
 void TVideo::setLoop(bool l){
 	loop = l;
+}
+
+void TVideo::resume(){
+	synchronize = true;
+}
+
+void TVideo::setFullScreen(){
+	placed = false;
+	mvp = glm::ortho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
+}
+
+void TVideo::setScreenPosition(glm::vec2 c, glm::vec2 s, f32 z){
+	placed = true;
+	center = c;
+	size = s;
+	depth = z;
+	refreshMatrix();
+}
+
+void TVideo::refreshMatrix(){
+	screenSize = cache.getScreenSize();
+	// The vertices go from -1 to 1, with Y upwards
+	const glm::vec3 position(2 * center.x / screenSize.x - 1, 1 - 2 * center.y / screenSize.y, depth);
+	mvp = glm::ortho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f) * glm::translate(glm::mat4(1.0f), position)
+		* glm::scale(glm::mat4(1.0f), glm::vec3(size / screenSize, 1));
 }
 
 #endif

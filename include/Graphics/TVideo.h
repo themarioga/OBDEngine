@@ -45,8 +45,22 @@ class TVideo : public TEntity {
 		 */
 		void setLoop(bool);
 
+		/**
+		 * @brief See OBDVideo
+		 */
+		void setScreenPosition(glm::vec2 center, glm::vec2 size, f32 z);
+
+		void setFullScreen();
+
+		/**
+		 * @brief Go on from the current frame, without skipping the ones of the time that has passed
+		 */
+		void resume();
+
 		bool seekFrame(int s_frame);
 	private:
+		void refreshMatrix();
+
 		// Shows the frame that belongs to the current time
 		void advance();
 		// Decodes the next frame, which waits in pFrame until its time. False if there are no more
@@ -81,6 +95,14 @@ class TVideo : public TEntity {
 		GLuint frame_tex;
 		
 		glm::mat4 mvp;
+
+		// Without a position it fills the screen
+		bool placed;
+		// In pixels
+		glm::vec2 center, size;
+		f32 depth;
+		// The one of the matrix
+		glm::vec2 screenSize;
 };
 
 #endif

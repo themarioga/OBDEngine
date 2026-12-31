@@ -1439,6 +1439,43 @@ static void windowSize() {
 	s.end();
 }
 
+static void videoPlace() {
+	Scene s;
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDVideo *v = s.engine->createVideo(n, s.engine->getRegisteredShaderProgram("default"), "video");
+	CHECK(v->getSize() == glm::vec2(4, 4) && v->getActive());
+	auto matrix = [&]() {
+		s.draw();
+		return std::vector<f32>(gl_matrix, gl_matrix + 16);
+	};
+	const std::vector<f32> whole = matrix();
+	CHECK(whole[0] == 1 && whole[5] == 1 && whole[12] == 0 && whole[13] == 0);
+
+	v->setScreenPosition(glm::vec2(30, 20), glm::vec2(40, 10));
+	for (int w : {100, 400}) {
+		s.engine->setWindowSize(w, 200);
+		std::vector<f32> m = matrix();
+		CHECK(std::abs(m[0] * w - 40) < 1e-3 && std::abs(m[5] * 200 - 10) < 1e-3);
+		CHECK(std::abs((m[12] + 1) * w / 2 - 30) < 1e-3 && std::abs((1 - m[13]) * 100 - 20) < 1e-3 && std::abs(m[14] + 0.9) < 1e-5);
+	}
+	v->setFullScreen();
+	CHECK(matrix() == whole);
+
+	// Hidden it does not advance, neither skips anything afterwards
+	v->play();
+	s.draw();
+	int shown = ffmpeg_shown, conversions = ffmpeg_conversions;
+	v->setActive(false);
+	std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	CHECK(s.draw() == 0 && ffmpeg_conversions == conversions);
+	v->setActive(true);
+	s.draw();
+	CHECK(ffmpeg_shown == shown + 1 && v->getActive());
+	delete v;
+	delete n;
+	s.end();
+}
+
 // The fake video has 100 frames per second
 static void videoSpeed() {
 	typedef std::chrono::steady_clock Clock;
@@ -3018,7 +3055,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"followingParticles", followingParticles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"textureNames", textureNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"videoPlace", videoPlace}, {"followingParticles", followingParticles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"textureNames", textureNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

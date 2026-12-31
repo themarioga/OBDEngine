@@ -160,4 +160,25 @@ void OBDVideo::setLoop(bool l){
     TVideo* v = (TVideo*) videoNode -> getEntity();
 	v -> setLoop(l);
 }
+
+void OBDVideo::setScreenPosition(glm::vec2 center, glm::vec2 size, f32 z){
+	((TVideo*) videoNode -> getEntity()) -> setScreenPosition(center, size, z);
+}
+
+void OBDVideo::setFullScreen(){
+	((TVideo*) videoNode -> getEntity()) -> setFullScreen();
+}
+
+glm::vec2 OBDVideo::getSize(){
+	return glm::vec2(data->pCodecCtx->width, data->pCodecCtx->height);
+}
+
+void OBDVideo::setActive(bool active){
+	if (active && !getActive()) ((TVideo*) videoNode -> getEntity()) -> resume();
+	videoNode -> setActive(active);
+}
+
+bool OBDVideo::getActive(){
+	return videoNode -> getActive();
+}
 #endif
