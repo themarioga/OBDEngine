@@ -332,12 +332,9 @@ void OBDEngine::registerShaderProgram(std::string programName, OBDShaderProgram 
 }
 
 void OBDEngine::setCurrentShaderProgram(std::string programName) {
-    std::map<std::string, OBDShaderProgram*>::iterator it;
-    it = shaderPrograms.find(programName);
-    if (it != shaderPrograms.end()) {
-        TEntity::cache.setAllIDs(it->second -> getParamIDs());
-        TEntity::cache.setID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID, it->second -> getShaderProgram());
-    }
+    OBDShaderProgram *program = getRegisteredShaderProgram(programName);
+    TEntity::cache.setAllIDs(program -> getParamIDs());
+    TEntity::cache.setID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID, program -> getShaderProgram());
 }
 
 void OBDEngine::setWindowSize(i32 w, i32 h) {

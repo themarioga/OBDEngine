@@ -6,6 +6,7 @@ TImage::TImage(GLuint pID, ResourceIMG *d){
 	data = d;
 	m = glm::mat4(1.0f);
 	placed = false;
+	inPixels = false;
 
 	// Create a quad in which to render the image.
 	float quad[20] = {
@@ -82,11 +83,24 @@ void TImage::endDraw(){
 void TImage::setPosition(glm::vec3 p){
 	position = glm::vec4(p, 1);
 	placed = true;
+	inPixels = false;
+	refreshMatrix();
+}
+
+void TImage::setScreenPosition(glm::vec2 p, f32 z){
+	pixels = p;
+	position = glm::vec4(0, 0, z, 1);
+	placed = true;
+	inPixels = true;
 	refreshMatrix();
 }
 
 void TImage::refreshMatrix(){
 	screenSize = cache.getScreenSize();
+	if (inPixels) {
+		position.x = (2 * pixels.x - screenSize.x) / data->getWidth();
+		position.y = (2 * pixels.y - screenSize.y) / data->getHeight();
+	}
 	const glm::vec3 ratio(data->getWidth() / screenSize.x, data->getHeight() / screenSize.y, 1);
 	m = glm::translate(glm::scale(glm::mat4(1.0f), ratio), glm::vec3(position.x, -position.y, position.z));
 }

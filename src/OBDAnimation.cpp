@@ -16,6 +16,13 @@ OBDAnimation::OBDAnimation(OBDSceneNode* p, std::vector<ResourceOBJ*> *o, Resour
 
 	material = new OBDMaterial(m, it->first);
 
+	bool ignored = m->getResource()->size() > 1;
+	for (ResourceOBJ *frame : *o) ignored |= frame->getMeshes()->size() > 1;
+	if (ignored) {
+		std::cerr << "Aviso: una animacion solo usa la primera malla de cada fichero y el primer material: '"
+			<< (o->empty() ? m : (Resource*) o->front())->getIdentifier() << "'" << std::endl;
+	}
+
 	for (int i = 0; i < o->size(); i++) {
 		resourceUses.push_back(o->at(i)->use());
 		o->at(i)->setupMesh(o->at(i)->getMeshes()->begin()->second);
@@ -95,7 +102,9 @@ f32 OBDAnimation::getFramesPerSecond() {
 }
 
 void OBDAnimation::setActive(bool a){
+	const bool changes = a != getActive();
 	OBDEntity::setActive(a);
+	if (!changes) return;
 	// When deactivating an animation, reset it.
 	if (numberOfFrames > 0) setCurrentFrame(0);
 }

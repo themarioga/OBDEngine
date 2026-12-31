@@ -41,9 +41,11 @@ class ResourceManager {
         /**
          * @brief Get the Resource object
          * 
+         * @param sync true: wait until it is loaded. false: if it is not, load it in the background and return
+         * nullptr, so it has to be asked for again later
          * @return Resource* 
          */
-        Resource *getResource(std::string, bool = false);
+        Resource *getResource(std::string, bool sync);
 
         /**
          * @brief Get the resource only if it is already loaded: it never asks for it

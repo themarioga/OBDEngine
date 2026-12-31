@@ -1409,6 +1409,18 @@ static void windowSize() {
 	s.engine->setWindowSize(400, 200);
 	s.draw();
 	CHECK(std::abs(gl_matrix[0] * 400 - pixels) < 1e-3 && std::abs(gl_matrix[12] * 400 - right) < 1e-3 && pixels < 100);
+	// In pixels from the corner, also with another size
+	image->setScreenPosition(glm::vec2(100, 50));
+	for (int w : {400, 300, 1000}) {
+		s.engine->setWindowSize(w, 200);
+		s.draw();
+		CHECK(std::abs((gl_matrix[12] + 1) * w / 2 - 100) < 1e-2 && std::abs((1 - gl_matrix[13]) * 200 / 2 - 50) < 1e-2);
+		CHECK(std::abs(gl_matrix[0] * w - pixels) < 1e-3);
+	}
+	image->setPosition(glm::vec3(3, 0, 0));
+	s.draw();
+	CHECK(std::abs(gl_matrix[12] * 1000 - right) < 1e-3 && gl_matrix[13] == 0);
+	s.engine->setWindowSize(400, 200);
 	delete image;
 	delete n;
 
@@ -1627,7 +1639,26 @@ static void animationSpeed() {
 	a->setActive(false);
 	a->update(500);
 	CHECK(a->getCurrentFrame() == 0 && s.draw() == 0);
+	// It only starts again if it was hidden
+	for (int i = 1; i < 5; i++) {
+		a->setActive(true);
+		a->update(50);
+		CHECK(a->getCurrentFrame() == i);
+	}
+	a->setActive(false);
+	a->setActive(true);
+	CHECK(a->getCurrentFrame() == 0 && s.draw() == 1);
 	delete a;
+
+	// The rest of the meshes and materials are not seen, so it says it once
+	std::stringstream warnings;
+	std::streambuf *previous = std::cerr.rdbuf(warnings.rdbuf());
+	delete s.engine->createAnimation({"data/lost.obj", "data/lost.obj"}, "data/lost.mtl", false);
+	CHECK(warnings.str().find("primera malla") == std::string::npos);
+	delete s.engine->createAnimation({"data/multi.obj", "data/multi.obj"}, "data/lost.mtl", false);
+	std::cerr.rdbuf(previous);
+	const size_t first = warnings.str().find("primera malla");
+	CHECK(first != std::string::npos && warnings.str().find("primera malla", first + 1) == std::string::npos);
 	s.end();
 }
 
@@ -2813,6 +2844,9 @@ static void shaderKinds() {
 static void wrongNames() {
 	Scene s;
 	CHECK(fails([&]() { s.engine->getRegisteredShaderProgram("none"); }));
+	const GLuint current = TEntity::cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID);
+	CHECK(fails([&]() { s.engine->setCurrentShaderProgram("none"); }));
+	CHECK(TEntity::cache.getID(OBDEnums::OpenGLIDs::CURRENT_PROGRAM_ID) == current);
 	OBDAnimation *a = s.engine->createAnimation({"data/m.obj", "data/m.obj"}, "data/m.mtl", false);
 	for (int i : {-1, 2}) CHECK(fails([&]() { a->setCurrentFrame(i); }));
 	CHECK(a->getCurrentFrame() == 0 && s.draw() == 1);

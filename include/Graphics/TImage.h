@@ -39,6 +39,11 @@ class TImage : public TEntity {
 		void setPosition(glm::vec3 position);
 
 		/**
+		 * @brief Set its center in pixels from the top left corner of the window
+		 */
+		void setScreenPosition(glm::vec2 pixels, f32 z);
+
+		/**
 		 * @brief Get the Position object
 		 * 
 		 * @return glm::vec3 image position.
@@ -62,6 +67,9 @@ class TImage : public TEntity {
 		glm::vec4 position;
 		// Without a position it fills the screen
 		bool placed;
+		// The position comes from these pixels, and depends on the size of the window
+		bool inPixels;
+		glm::vec2 pixels;
 		glm::vec2 screenSize;
 		glm::mat4 vp;
 		glm::mat4 m;

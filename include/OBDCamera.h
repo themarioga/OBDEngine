@@ -72,7 +72,7 @@ class OBDCamera {
          * @brief change to parallel projection. The first time one unit is one pixel, with Y downwards: see the next one
          * 
          */
-        void setParallelProjection();
+        __attribute__((deprecated("use setParallelProjection(height), in units of the world"))) void setParallelProjection();
 
         /**
          * @brief change to parallel projection, centered in the target

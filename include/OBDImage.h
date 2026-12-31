@@ -25,11 +25,21 @@ class OBDImage {
         virtual ~OBDImage();
 
         /**
-         * @brief Set the Position object
+         * @brief Set where it is from the center of the screen, in halves of the image and with Y downwards. To use
+         * pixels, see setScreenPosition. The images are on the screen: they ignore the transformations of their node
          * 
-         * @param p 
+         * @param p its z goes from -1 (behind the scene) to 1 (in front of it)
          */
         void setPosition(glm::vec3 p);
+
+        /**
+         * @brief Set where the center of the image is, in pixels from the top left corner of the window, as in
+         * OBDEngine::getScreenPositionFromWorld. It is kept when the size of the window changes
+         * 
+         * @param pixels
+         * @param z from -1 (behind the scene) to 1 (in front of it)
+         */
+        void setScreenPosition(glm::vec2 pixels, f32 z = 0.9);
 
         /**
          * @brief set the light to active or inactive

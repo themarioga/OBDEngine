@@ -301,7 +301,7 @@ class OBDEngine {
         void registerShaderProgram(std::string, OBDShaderProgram *);
 
         /**
-         * @brief Set the current shader program to use
+         * @brief Set the current shader program to use. If nothing has that name, it throws an OBDError
          * @param program
          */
         void setCurrentShaderProgram(std::string);

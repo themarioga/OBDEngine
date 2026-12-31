@@ -25,6 +25,10 @@ void OBDImage::setPosition(glm::vec3 p) {
     l -> setPosition(p);
 }
 
+void OBDImage::setScreenPosition(glm::vec2 pixels, f32 z) {
+    ((TImage*) imageNode -> getEntity()) -> setScreenPosition(pixels, z);
+}
+
 glm::vec3 OBDImage::getPosition() {
     TImage* l = (TImage*) imageNode -> getEntity();
     return l -> getPosition();

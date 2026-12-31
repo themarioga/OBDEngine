@@ -173,7 +173,7 @@ Resource *ResourceManager::getResource(std::string path, bool sync) {
 		Resource *r = getLoadedResource(path);
 		if (r != nullptr) return r;
 		loadResource(path, sync);
-		if (sync) return getResource(path);
+		if (sync) return getLoadedResource(path);
 		else return nullptr;
 	} else {
         throw OBDError("no se puede leer el archivo " + path);
