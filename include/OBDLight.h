@@ -11,9 +11,10 @@
 class OBDLight {
     public:
         /**
-         * @brief Construct a new OBDLight object
+         * @brief Construct a new OBDLight object. It only reaches what is drawn after it: to reach the whole scene,
+         * use OBDEngine::createLight
          * 
-         * @param parent 
+         * @param parent the light follows its transformations, and it is off while the node is hidden
          * @param color 
          * @param intensity 
          * @param ambient 
@@ -50,7 +51,7 @@ class OBDLight {
 		void setAttenuationCoeficient(f32);
         
         /**
-         * @brief Set the Position object
+         * @brief Set the position in its node
          * 
          * @param p 
          */
@@ -100,7 +101,8 @@ class OBDLight {
         void setType(i32 t);
 
         /**
-         * @brief Set where a spot (LIGHT_SPOT) shines from its position. Initially, downwards
+         * @brief Set where a spot (LIGHT_SPOT) or a directional light (LIGHT_DIRECTIONAL) shines, in its node. A spot
+         * initially shines downwards. A directional light uses its position as the direction until this is called
          * 
          * @param direction 
          */
@@ -123,7 +125,10 @@ class OBDLight {
          */
         void setAngle(f32 angle, f32 inner);
     private:
+        // The one that is drawn. It can be in another place, to reach the whole scene: see OBDEngine::registerLight
         TNode* lightNode;
+        // In the node where the light is
+        TNode* anchor;
 };
 
 #endif

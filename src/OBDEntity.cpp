@@ -35,12 +35,7 @@ OBDEntity::~OBDEntity() {
 }
 
 glm::mat4 OBDEntity::getWorldMatrix() {
-	glm::mat4 world(1.0f);
-	for (TNode *n = getLastNode(); n != nullptr; n = n->getParent()) {
-		TTransform *t = dynamic_cast<TTransform*>(n->getEntity());
-		if (t != nullptr) world = t->getMatrix() * world;
-	}
-	return world;
+	return getLastNode()->getWorldMatrix();
 }
 
 void OBDEntity::translate(glm::vec3 p) {

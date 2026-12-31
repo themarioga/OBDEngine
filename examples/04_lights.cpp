@@ -13,10 +13,10 @@ int main() {
 	lights.push_back(engine->createLight(OBDColor(0.2, 1, 0.2), 1, 0.05, 0.02));
 	lights.push_back(engine->createLight(OBDColor(0.3, 0.3, 1), 1, 0.05, 0.02));
 
-	// The position of a directional light is the direction in which it shines. It has no attenuation
+	// A directional light only has a direction: neither its position nor the attenuation matter
 	OBDLight *sun = engine->createLight(OBDColor(1, 1, 1), 0.4, 0.1, 0);
 	sun->setType(OBDEnums::LIGHT_DIRECTIONAL);
-	sun->setPosition(glm::vec3(-1, -1, -1));
+	sun->setDirection(glm::vec3(-1, -1, -1));
 	lights.push_back(sun);
 
 	// A spot is a point light that only shines inside a cone: where it looks, the angle from its center to

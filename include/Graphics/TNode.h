@@ -104,6 +104,18 @@ class TNode {
         TNode *getParent();
 
         /**
+         * @brief return the product of the transformations from the root to this node, included.
+         * 
+         */
+        glm::mat4 getWorldMatrix();
+
+        /**
+         * @brief return whether this node and all the ones above it are active.
+         * 
+         */
+        bool isVisible();
+
+        /**
          * @brief return the nodes that hang from this one.
          * 
          */

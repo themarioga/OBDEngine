@@ -3,7 +3,7 @@
 
 TBillboard::TBillboard(GLuint id, glm::vec3 p, glm::vec2 s) : TEntity() {
 	programID = id;
-    position = p;
+    position = worldPosition = p;
 	size = s;
 
 	frontWidth = 0;
@@ -55,11 +55,13 @@ TBillboard::~TBillboard() {
 }
 
 void TBillboard::beginDraw() {
+	// It follows its node, but its size does not change and it always looks at the camera
+	worldPosition = glm::vec3(cache.getMatrixStack().top() * glm::vec4(position, 1));
 	// Its colors can be transparent
 	if (cache.canQueueTransparent()) {
 		// The queue remembers the current program
 		TCache::OwnProgram own(cache, programID);
-		cache.queueTransparent(this, cache.getDepth(position));
+		cache.queueTransparent(this, cache.getDepth(worldPosition));
 		return;
 	}
 	cache.flushMeshes();
@@ -76,7 +78,7 @@ void TBillboard::drawTransparent(f32, f32) {
 	glUniform3f(CameraRight_worldspace_ID, vM[0][0], vM[1][0], vM[2][0]);
 	glUniform3f(CameraUp_worldspace_ID, vM[0][1], vM[1][1], vM[2][1]);
 	glUniformMatrix4fv(ViewProjMatrixID, 1, GL_FALSE, &vpM[0][0]);
-	glUniform3f(positionID, position.x, position.y, position.z);
+	glUniform3f(positionID, worldPosition.x, worldPosition.y, worldPosition.z);
 	glUniform2f(sizeID, size.x, size.y);
 	glUniform4f(colorID, color.x, color.y, color.z, color.a);
 	glUniform1f(frontWidthID, frontWidth);

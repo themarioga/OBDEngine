@@ -2,13 +2,18 @@
 
 OBDLight::OBDLight(OBDSceneNode* parent, OBDColor color, f32 intensity, f32 ambient, f32 attenuation) {
     lightNode = new TNode(new TLight(color, intensity, ambient, attenuation));
-
     parent->addChild(lightNode);
+
+    anchor = new TNode();
+    parent->addChild(anchor);
+    getLightEntity()->setAnchor(anchor);
 }
 
 OBDLight::~OBDLight() {
     delete lightNode;
     lightNode = nullptr;
+    delete anchor;
+    anchor = nullptr;
 }
 
 void OBDLight::setColor(OBDColor color, f32 intensity) {

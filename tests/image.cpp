@@ -1,5 +1,5 @@
 // Draws reference scenes with the real shaders and compares them with reference/*.tga.
-// Usage: image --list | image <scene>[:old|:plain] [--update]. Must be run from the folder tests/.
+// Usage: image --list | image <scene>[:old|:plain|:hand] [--update]. Must be run from the folder tests/.
 #include "OBDEngine.h"
 #include <stb_image/stb_image.h>
 
@@ -133,6 +133,43 @@ static void mixed() {
 	OBDSceneNode *hud = nodeWith("hud", SHADERS "vertexShaderImageVideo.glsl", SHADERS "fragmentShaderImageVideo.glsl");
 	engine->createImage(hud, engine->getRegisteredShaderProgram("hud"), "data/checker.png")->setPosition(glm::vec3(4, 3, -0.5));
 	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
+}
+
+// Whether the positions of the scene "attached" are calculated instead of hanging from the node
+static bool byHand = false;
+
+// A billboard, a lamp and a spot in a node that is moved, turned and scaled, and a sun with a direction
+static void attached() {
+	OBDSceneNode *outer = engine->createSceneNode(), *node = engine->createSceneNode(outer);
+	OBDSceneNode *place = byHand ? engine->getDefaultLayer() : node;
+	engine->createShaderProgram("bars", SHADERS "vertexShaderBillboards.glsl", SHADERS "fragmentShaderBillboards.glsl");
+	OBDBillboard *bar = engine->createBillboard(place, engine->getRegisteredShaderProgram("bars"), glm::vec3(0), glm::vec2(2, 0.4));
+	bar->setColor(OBDColor(0.6, 0.1, 0.1, 0.5));
+	bar->setFrontColor(OBDColor(0.2, 0.9, 0.2, 1));
+	bar->setFrontWidth(0.5);
+	OBDLight *lamp = byHand ? engine->createLight(OBDColor(1, 0.6, 0.2), 1, 0.05, 0.05) : engine->createLight(node, OBDColor(1, 0.6, 0.2), 1, 0.05, 0.05);
+	OBDLight *spot = byHand ? engine->createLight(OBDColor(0.3, 0.5, 1), 2, 0, 0) : engine->createLight(node, OBDColor(0.3, 0.5, 1), 2, 0, 0);
+	spot->setType(OBDEnums::LIGHT_SPOT);
+	OBDLight *sun = engine->createLight(OBDColor(1, 1, 1), 0.3, 0.2, 0);
+	sun->setType(OBDEnums::LIGHT_DIRECTIONAL);
+	if (byHand) sun->setPosition(glm::vec3(-1, -2, -1));
+	else sun->setDirection(glm::vec3(-1, -2, -1));
+	object("data/cube.obj", glm::vec3(0, -1, 0), glm::vec3(0), glm::vec3(5, 0.2, 4));
+	object("data/glass.obj", glm::vec3(-1.5, 0.5, 2));
+
+	// After creating them, so they follow it
+	outer->setPosition(glm::vec3(-2, 1, 0));
+	outer->setRotation(glm::vec3(0, 40, 0));
+	node->setPosition(glm::vec3(1, 0, 0.5));
+	node->setRotation(glm::vec3(0, 0, 20));
+	node->setScale(glm::vec3(1.5));
+	const glm::vec3 up(0, 1, 0), side(1.5, 0.5, 0), direction(1, -1, 0.3);
+	const glm::mat4 world = byHand ? node->getWorldMatrix() : glm::mat4(1);
+	bar->setPosition(glm::vec3(world * glm::vec4(up, 1)));
+	lamp->setPosition(glm::vec3(world * glm::vec4(side, 1)));
+	spot->setPosition(glm::vec3(world * glm::vec4(up, 1)));
+	spot->setDirection(glm::mat3(world) * direction);
+	look(glm::vec3(0, 5, 9), glm::vec3(0, 0, 0));
 }
 
 static void orthographic() {
@@ -350,13 +387,14 @@ int main(int argc, char **argv) {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
 		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles}, {"spots", spots},
 		{"glasses", glasses}, {"manyLights", manyLights}, {"behindGlass", behindGlass}, {"opacity", opacity},
-		{"ambient", ambient}, {"dissolve", dissolve},
+		{"ambient", ambient}, {"dissolve", dissolve}, {"attached", attached},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
 	if (name == "--list") {
 		for (auto &s : scenes) printf("%s\n%s:old\n", s.first.c_str(), s.first.c_str());
 		for (std::string name : {"mixed", "particles", "behindGlass"}) printf("%s:plain\n", name.c_str());
+		printf("attached:hand\n");
 		return 0;
 	}
 	// The same scene with the vertex shader without instances: applications may have copies of it
@@ -369,6 +407,11 @@ int main(int argc, char **argv) {
 	if (name.size() > 6 && name.substr(name.size() - 6) == ":plain") {
 		name.resize(name.size() - 6);
 		plainNodes = true;
+	}
+	// The same scene with the final positions
+	if (name == "attached:hand") {
+		name = "attached";
+		byHand = true;
 	}
 	if (!scenes.count(name)) return 2;
 

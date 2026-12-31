@@ -116,6 +116,12 @@ OBDLight* OBDEngine::createLight(OBDColor color, f32 intensity, f32 ambient, f32
     return lightNode;
 }
 
+OBDLight* OBDEngine::createLight(OBDSceneNode *node, OBDColor color, f32 intensity, f32 ambient, f32 attenuation) {
+    OBDLight *light = new OBDLight(node, color, intensity, ambient, attenuation);
+    registerLight(light);
+    return light;
+}
+
 OBDCamera* OBDEngine::createCamera(f32 far, f32 fov) {
     OBDCamera* cameraNode = new OBDCamera(clSceneNode, windowWidth, windowHeight, far, fov);
     cameraNode->getCameraEntity()->followWindow();

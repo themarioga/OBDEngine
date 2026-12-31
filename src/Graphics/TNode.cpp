@@ -1,4 +1,5 @@
 #include "TNode.h"
+#include "TTransform.h"
 
 TNode::TNode() {
     entity = nullptr;
@@ -82,6 +83,22 @@ void TNode::setParent(TNode *p) {
 
 TNode *TNode::getParent() {
     return parent;
+}
+
+glm::mat4 TNode::getWorldMatrix() {
+	glm::mat4 world(1.0f);
+	for (TNode *n = this; n != nullptr; n = n->parent) {
+		TTransform *t = dynamic_cast<TTransform*>(n->entity);
+		if (t != nullptr) world = t->getMatrix() * world;
+	}
+	return world;
+}
+
+bool TNode::isVisible() {
+	for (TNode *n = this; n != nullptr; n = n->parent) {
+		if (!n->active) return false;
+	}
+	return true;
 }
 
 const std::vector<TNode*> &TNode::getChildren() {

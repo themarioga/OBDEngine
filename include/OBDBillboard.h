@@ -25,7 +25,8 @@ class OBDBillboard {
         virtual ~OBDBillboard();
 
         /**
-         * @brief Set this billboards position
+         * @brief Set the position of its center in its node: it follows the transformations of the node, but its size
+         * is always in units of the world
          * 
          */
         void setPosition(glm::vec3);

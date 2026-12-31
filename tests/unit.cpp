@@ -2643,6 +2643,62 @@ static void windowsFiles() {
 	}
 }
 
+// The lights that hang from a node follow it, wherever they are drawn, and in any order of deletion
+static void attachedLights() {
+	Scene s;
+	OBDObject *o = s.engine->createObject(1, "data/m.obj", false);
+	auto light = [&](int i) {
+		long size;
+		return ((const glslLight*) gl_uniform_buffer(1, &size))[i];
+	};
+	auto near = [](glm::vec4 a, glm::vec3 b) { return glm::length(glm::vec3(a) - b) < 1e-4; };
+	OBDSceneNode *outer = s.engine->createSceneNode(), *node = s.engine->createSceneNode(outer);
+	OBDLight *l = s.engine->createLight(node, OBDColor(1, 1, 1, 1), 1, 1, 1);
+	OBDLight *registered = new OBDLight(node, OBDColor(1, 1, 1, 1), 1, 1, 1);
+	s.engine->registerLight(registered);
+	for (OBDLight *x : {l, registered}) x->setPosition(glm::vec3(1, 0, 0));
+	node->setRotation(glm::vec3(0, 90, 0));
+	outer->setPosition(glm::vec3(0, 5, 0));
+	s.draw();
+	CHECK(gl_log[0].lights == 3 && near(light(1).position, glm::vec3(0, 5, -1)) && near(light(2).position, glm::vec3(0, 5, -1)));
+	CHECK(l->getPosition() == glm::vec3(1, 0, 0));
+
+	// A direction turns, but it does not move
+	l->setType(OBDEnums::LIGHT_DIRECTIONAL);
+	s.draw();
+	CHECK(near(light(1).position, glm::vec3(0, 0, -1)));
+	l->setDirection(glm::vec3(0, -3, 0));
+	s.draw();
+	CHECK(near(light(1).position, glm::vec3(0, -1, 0)) && l->getPosition() == glm::vec3(1, 0, 0));
+
+	// Hidden with its node, or with the one above
+	for (OBDSceneNode *n : {node, outer}) {
+		n->setActive(false);
+		s.draw();
+		CHECK(gl_log[0].lights == 1);
+		n->setActive(true);
+	}
+	s.draw();
+	CHECK(gl_log[0].lights == 3);
+
+	// Without its node, it stays with its own position
+	delete l;
+	delete node;
+	s.draw();
+	CHECK(gl_log[0].lights == 2 && near(light(1).position, glm::vec3(1, 0, 0)));
+	delete outer;
+	delete registered;
+	s.draw();
+	CHECK(gl_log[0].lights == 1);
+	// The engine first
+	OBDSceneNode *kept = s.engine->createSceneNode();
+	OBDLight *last = s.engine->createLight(kept, OBDColor(1, 1, 1, 1), 1, 1, 1);
+	delete o;
+	s.end();
+	delete last;
+	delete kept;
+}
+
 static void repeatedNames() {
 	Scene s;
 	OBDObject *o = s.engine->createObject(1, "data/repeated.obj", false);
@@ -2888,7 +2944,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"windowsFiles", windowsFiles}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

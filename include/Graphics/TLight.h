@@ -4,6 +4,8 @@
 #include "TEntity.h"
 #include "../OBDColor.h"
 
+class TNode;
+
 class TLight : public TEntity {
     public:
         /**
@@ -79,7 +81,14 @@ class TLight : public TEntity {
         void setType(OBDEnums::LightTypes newType);
 
         /**
-         * @brief Only for the spots. See OBDLight
+         * @brief Follow the transformations and the visibility of a node, that has to live as long as the light. It
+         * is not the one of the light, which has to be drawn before what it reaches
+         * 
+         */
+        void setAnchor(TNode *);
+
+        /**
+         * @brief Not for the points. See OBDLight
          * 
          */
         void setDirection(glm::vec3);
@@ -93,6 +102,10 @@ class TLight : public TEntity {
 
         // Direction and cosine of the angle
         glm::vec4 spot;
+        // Whether a directional light uses it. If not, its position is the direction
+        bool aimed;
+
+        TNode *anchor;
 
         bool active;
 };

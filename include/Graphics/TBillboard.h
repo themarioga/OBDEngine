@@ -42,7 +42,8 @@ class TBillboard : public TEntity {
         f32 getFrontWidth();
 
     private:
-        glm::vec3 position;
+        // In its node, and in the world the last time it was drawn
+        glm::vec3 position, worldPosition;
 		glm::vec2 size;
         glm::vec4 color;
 

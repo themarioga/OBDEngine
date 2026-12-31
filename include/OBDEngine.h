@@ -94,6 +94,13 @@ class OBDEngine {
         OBDLight* createLight(OBDColor color, f32 intensity, f32 ambient, f32 attenuation);
 
         /**
+         * @brief The same, following a node: its position and direction are the ones in the node, and it is off
+         * while the node is hidden. It reaches the whole scene too
+         * 
+         */
+        OBDLight* createLight(OBDSceneNode *, OBDColor color, f32 intensity, f32 ambient, f32 attenuation);
+
+        /**
          * @brief Create a Camera object
          * 
          * @param far 
@@ -284,7 +291,7 @@ class OBDEngine {
 
         /**
          * @brief make a light that was not created with createLight reach the whole scene: in any other node it only
-         * reaches what is drawn after it. It still belongs to the caller
+         * reaches what is drawn after it. It still follows the node where it was created, and belongs to the caller
          * 
          * @param lightNode 
          */
