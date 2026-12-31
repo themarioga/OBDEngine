@@ -2733,6 +2733,46 @@ static void attachedLights() {
 	delete kept;
 }
 
+static void followingParticles() {
+	Scene s;
+	auto near = [](glm::vec3 a, glm::vec3 b) { return glm::distance(a, b) < 1e-3; };
+	OBDSceneNode *n = s.engine->createSceneNode();
+	OBDParticleSystem *p = s.engine->createParticleSystem(n, glm::vec3(1, 0, 0));
+	Spy *spy = new Spy();
+	p->addAffector(spy);
+	CHECK(!p->getFollow());
+	p->setFollow(true);
+	p->createEmiter(glm::vec3(0, 2, 0), 10, OBDColor(1, 0.5, 0, 1), 5000, 0, glm::vec2(1, 1));
+	p->update(500);
+	// In the system, wherever it is
+	n->setPosition(glm::vec3(100, 0, 0));
+	n->setRotation(glm::vec3(0, 0, 90));
+	n->setScale(glm::vec3(2));
+	p->update(500);
+	CHECK(p->getParticleAmount() == 10);
+	for (int i = 0; i < 10; i++) CHECK(near(spy->last[i]->getPosition(), glm::vec3(0, 0.2 * (9 - i), 0)));
+
+	// In the world, and back
+	p->setFollow(false);
+	CHECK(near(spy->last[0]->getPosition(), glm::vec3(96.4, 2, 0)) && near(spy->last[0]->getVelocity(), glm::vec3(-4, 0, 0)));
+	p->setFollow(true);
+	CHECK(near(spy->last[0]->getPosition(), glm::vec3(0, 1.8, 0)) && near(spy->last[0]->getStartVelocity(), glm::vec3(0, 2, 0)));
+
+	// Without a way back
+	p->setFollow(false);
+	n->setScale(glm::vec3(0));
+	p->setFollow(true);
+	CHECK(p->getParticleAmount() == 0 && s.draw() == 0);
+	delete p;
+	delete n;
+
+	TParticle t(OBDColor(1, 1, 1, 1), OBDColor(1, 1, 1, 1), 0, 0, glm::vec3(0), glm::vec3(0.001, 0, 0), glm::vec3(0, 0.002, 0), glm::vec2(1), glm::vec2(1));
+	CHECK(near(t.getStartVelocity(), glm::vec3(1, 0, 0)) && near(t.getVelocity(), glm::vec3(0, 2, 0)));
+	t.setVelocity(glm::vec3(3000, 0, 0));
+	CHECK(near(t.getDirection(), glm::vec3(3, 0, 0)));
+	s.end();
+}
+
 static void repeatedNames() {
 	Scene s;
 	OBDObject *o = s.engine->createObject(1, "data/repeated.obj", false);
@@ -2978,7 +3018,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"textureNames", textureNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"followingParticles", followingParticles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"textureNames", textureNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

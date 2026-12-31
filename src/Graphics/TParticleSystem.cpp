@@ -3,6 +3,7 @@
 TParticleSystem::TParticleSystem(GLuint programID) : TEntity() {
     ownProgram = programID;
     program = 0;
+    local = false;
     viewProjectionID = -1;
 
     glGenVertexArrays(1, &VAO);
@@ -41,9 +42,10 @@ void TParticleSystem::beginDraw() {
     // From back to front, because they are transparent
     const glm::mat4 &view = *cache.getViewMatrix();
     const glm::vec3 right(view[0][0], view[1][0], view[2][0]), up(view[0][1], view[1][1], view[2][1]);
+    const glm::mat4 world = local ? cache.getMatrixStack().top() : glm::mat4(1);
     sorted.clear();
     for (std::vector<TParticle*>::iterator it = particles.begin(); it != particles.end(); ++it) {
-        sorted.push_back(std::make_pair(cache.getDepth((*it)->getPosition()), *it));
+        sorted.push_back(std::make_pair(cache.getDepth(glm::vec3(world * glm::vec4((*it)->getPosition(), 1))), *it));
     }
     std::stable_sort(sorted.begin(), sorted.end(), [](const std::pair<f32, TParticle*> &a, const std::pair<f32, TParticle*> &b) {
         return a.first < b.first;
@@ -53,7 +55,7 @@ void TParticleSystem::beginDraw() {
     vertices.clear();
     for (size_t i = 0; i < sorted.size(); i++) {
         TParticle *p = sorted[i].second;
-        const glm::vec3 center = p->getPosition(), x = right * p->getSize().x, y = up * p->getSize().y;
+        const glm::vec3 center(world * glm::vec4(p->getPosition(), 1)), x = right * p->getSize().x, y = up * p->getSize().y;
         const glm::vec4 color = p->getColor().getRGBA();
         for (i32 c = 0; c < 6; c++) {
             Vertex v = {center + x * (corners[c].x - 0.5f) + y * (corners[c].y - 0.5f), color, corners[c]};
@@ -98,6 +100,10 @@ void TParticleSystem::drawTransparent(f32 from, f32 to) {
 
 void TParticleSystem::endDraw() {
     
+}
+
+void TParticleSystem::setLocal(bool l) {
+    local = l;
 }
 
 void TParticleSystem::setParticles(std::vector<TParticle*> newParticles) {

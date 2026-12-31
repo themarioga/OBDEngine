@@ -37,7 +37,7 @@ Se ejecutan desde esta carpeta, porque las rutas de los datos son relativas. Se 
 | `13_resources` | Escena en JSON, carga de modelos en otro hilo y cómo liberarlos |
 | `14_performance` | 3.600 objetos; activar y desactivar las optimizaciones |
 | `15_video` | Vídeo con FFmpeg, a la velocidad correcta |
-| `16_particles` | Fuego, fuente y nieve con partículas, y un afector propio |
+| `16_particles` | Fuego, fuente, nieve y un aura con partículas, y un afector propio |
 
 ## Dependencias
 

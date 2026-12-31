@@ -26,8 +26,7 @@ OBDGravityAffector::OBDGravityAffector(glm::vec3 a) : acceleration(a) {
 
 void OBDGravityAffector::affect(i32 now, i32 lastCall, const std::vector<TParticle*> &particles) {
     for (size_t i = 0; i < particles.size(); i++) {
-        // The direction is in units per millisecond
-        particles[i]->setDirection(particles[i]->getDirection() + acceleration * getSeconds(particles[i], now, lastCall) / 1000.0f);
+        particles[i]->setVelocity(particles[i]->getVelocity() + acceleration * getSeconds(particles[i], now, lastCall));
     }
 }
 

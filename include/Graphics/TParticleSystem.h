@@ -45,6 +45,12 @@ class TParticleSystem : public TEntity {
          */
         std::vector<TParticle*> &getParticles();
 
+        /**
+         * @brief Whether the positions of the particles are in the node instead of in the world
+         * 
+         */
+        void setLocal(bool);
+
         void drawTransparent(f32 from, f32 to);
 
         f32 nextDepth(f32 after);
@@ -63,6 +69,8 @@ class TParticleSystem : public TEntity {
         // With their depth, from back to front
         std::vector<std::pair<f32, TParticle*>> sorted;
         size_t firstAfter(f32 depth);
+
+        bool local;
 
         GLuint VAO;
         GLuint VBO;

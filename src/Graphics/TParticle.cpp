@@ -89,3 +89,19 @@ glm::vec2 TParticle::getSize() {
 glm::vec2 TParticle::getStartSize() {
     return startSize;
 }
+
+void TParticle::setStartVelocity(glm::vec3 velocity) {
+    startDirection = velocity / 1000.0f;
+}
+
+void TParticle::setVelocity(glm::vec3 velocity) {
+    direction = velocity / 1000.0f;
+}
+
+glm::vec3 TParticle::getStartVelocity() {
+    return startDirection * 1000.0f;
+}
+
+glm::vec3 TParticle::getVelocity() {
+    return direction * 1000.0f;
+}

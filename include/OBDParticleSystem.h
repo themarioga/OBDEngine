@@ -52,11 +52,23 @@ class OBDParticleSystem : public OBDEntity {
         /**
          * @brief Create, move and remove the particles. Call it in each frame: without it nothing changes.
          * 
-         * The particles are born where the system is, and then they do not follow it.
+         * The particles are born where the system is, and then they do not follow it: see setFollow.
          * 
          * @param milliseconds since the last call.
          */
         void update(f32 milliseconds);
+
+        /**
+         * @brief Set whether the particles that are already born follow the system when it, or something above it,
+         * moves, turns or is scaled: for example, for an aura. Initially they do not. Their size does not change.
+         * 
+         * The affectors use then the coordinates of the system: (0, 0, 0) is its position. The particles that are
+         * alive stay where they are, unless the scale is 0.
+         * 
+         */
+        void setFollow(bool);
+
+        bool getFollow();
 
         /**
          * @brief Get the number of particles that are alive.
@@ -92,6 +104,8 @@ class OBDParticleSystem : public OBDEntity {
 
         //Affectors that are going to affect to the emiter of the OBDParticleSystem.
         std::vector<OBDParticleAffector*> affectors;
+
+        bool follow;
 
         //Milliseconds since the creation of the OBDParticleSystem, and the ones of the last update.
         double time;

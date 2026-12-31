@@ -135,7 +135,7 @@ static void mixed() {
 	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
 }
 
-// Whether the positions of the scene "attached" are calculated instead of hanging from the node
+// Whether the positions of the scenes "attached" and "aura" are the ones in the world instead of following a node
 static bool byHand = false;
 
 // A billboard, a lamp and a spot in a node that is moved, turned and scaled, and a sun with a direction
@@ -170,6 +170,30 @@ static void attached() {
 	spot->setPosition(glm::vec3(world * glm::vec4(up, 1)));
 	spot->setDirection(glm::mat3(world) * direction);
 	look(glm::vec3(0, 5, 9), glm::vec3(0, 0, 0));
+}
+
+// Particles that follow a node, behind and in front of a glass, or left where they should be
+static void aura() {
+	light(OBDColor(1, 1, 1, 1), 1, glm::vec3(4, 8, 10));
+	engine->createShaderProgram("particles", SHADERS "vertexShaderParticles.glsl", SHADERS "fragmentShaderParticles.glsl");
+	OBDSceneNode *node = engine->createSceneNode();
+	OBDParticleSystem *p = engine->createParticleSystem(node, engine->getRegisteredShaderProgram("particles"), glm::vec3(0, 0.5, 0));
+	p->setFollow(true);
+	p->createEmiter(glm::vec3(1.5, 0, 0), 30, OBDColor(1, 0.6, 0.1, 0.8), 2000, 40, glm::vec2(0.5, 0.5));
+	p->addAffector(new OBDRotateAffector(glm::vec3(0), glm::vec3(0, 150, 0)));
+	for (int i = 0; i < 100; i++) p->update(20);
+	object("data/glass.obj", glm::vec3(1.5, 0, 0));
+	object("data/cube.obj", glm::vec3(-3, 0, -2));
+
+	node->setPosition(glm::vec3(1.5, 0, 0));
+	node->setRotation(glm::vec3(0, 0, 25));
+	node->setScale(glm::vec3(1.3, 1, 1.3));
+	// The same place in the world, that does not follow it any more
+	if (byHand) {
+		p->setFollow(false);
+		node->setPosition(glm::vec3(-5, 3, 0));
+	}
+	look(glm::vec3(0, 3, 9), glm::vec3(0, 0, 0));
 }
 
 static void orthographic() {
@@ -387,14 +411,14 @@ int main(int argc, char **argv) {
 		{"transforms", transforms}, {"hierarchy", hierarchy}, {"terrain", terrain}, {"transparency", transparency},
 		{"lights", lights}, {"mixed", mixed}, {"orthographic", orthographic}, {"crowd", crowd}, {"particles", particles}, {"spots", spots},
 		{"glasses", glasses}, {"manyLights", manyLights}, {"behindGlass", behindGlass}, {"opacity", opacity},
-		{"ambient", ambient}, {"dissolve", dissolve}, {"attached", attached},
+		{"ambient", ambient}, {"dissolve", dissolve}, {"attached", attached}, {"aura", aura},
 	};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
 	if (name == "--list") {
 		for (auto &s : scenes) printf("%s\n%s:old\n", s.first.c_str(), s.first.c_str());
 		for (std::string name : {"mixed", "particles", "behindGlass"}) printf("%s:plain\n", name.c_str());
-		printf("attached:hand\n");
+		for (std::string name : {"attached", "aura"}) printf("%s:hand\n", name.c_str());
 		return 0;
 	}
 	// The same scene with the vertex shader without instances: applications may have copies of it
@@ -409,8 +433,8 @@ int main(int argc, char **argv) {
 		plainNodes = true;
 	}
 	// The same scene with the final positions
-	if (name == "attached:hand") {
-		name = "attached";
+	if (name.size() > 5 && name.substr(name.size() - 5) == ":hand") {
+		name.resize(name.size() - 5);
 		byHand = true;
 	}
 	if (!scenes.count(name)) return 2;
@@ -447,7 +471,7 @@ int main(int argc, char **argv) {
 		if (different) printf("%d different pixels\n", different);
 		if (different > MAX_DIFFERENT_PIXELS) save("build/" + test + ".tga", p);
 		CHECK(different <= MAX_DIFFERENT_PIXELS);
-		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses" || name == "behindGlass" || name == "opacity" || name == "dissolve");
+		checkOptimizations(name == "transparency" || name == "mixed" || name == "glasses" || name == "behindGlass" || name == "opacity" || name == "dissolve" || name == "aura");
 	}
 	PASS();
 }

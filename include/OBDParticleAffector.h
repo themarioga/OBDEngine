@@ -34,7 +34,8 @@ class OBDParticleAffector {
         virtual ~OBDParticleAffector();
 
         /**
-         * @brief Change the particles. The system calls it in each update, before moving them.
+         * @brief Change the particles. The system calls it in each update, before moving them. Their positions and
+         * velocities (TParticle::setVelocity, per second) are in the world, or in the system if they follow it.
          * 
          * @param now current time, in milliseconds.
          * @param lastCall time of the last call.

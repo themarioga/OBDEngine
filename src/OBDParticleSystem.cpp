@@ -8,6 +8,7 @@ OBDParticleSystem::OBDParticleSystem(OBDSceneNode* parent, OBDShaderProgram *pro
     particleSystemNode = new TNode(new TParticleSystem(program != nullptr ? program->getShaderProgram() : 0), scaleNode);
     setPosition(pos);
     emiter = nullptr;
+    follow = false;
     time = 0;
     lastUpdate = 0;
 }
@@ -59,6 +60,35 @@ void OBDParticleSystem::createEmiter(glm::vec3 velocity, i32 particlesPerSecond,
     setEmiter(e);
 }
 
+static void transform(std::vector<TParticle*> &particles, size_t first, const glm::mat4 &matrix) {
+    const glm::mat3 turn(matrix);
+    for (size_t i = first; i < particles.size(); i++) {
+        TParticle *p = particles[i];
+        p -> setPosition(glm::vec3(matrix * glm::vec4(p -> getPosition(), 1)));
+        p -> setStartVelocity(turn * p -> getStartVelocity());
+        p -> setVelocity(turn * p -> getVelocity());
+    }
+}
+
+void OBDParticleSystem::setFollow(bool f) {
+    if (f == follow) return;
+    follow = f;
+    TParticleSystem *system = (TParticleSystem*) particleSystemNode -> getEntity();
+    system -> setLocal(f);
+
+    const glm::mat4 world = getWorldMatrix();
+    if (f && glm::determinant(world) == 0) {
+        // They are not anywhere in the system
+        system -> setParticles(std::vector<TParticle*>());
+        return;
+    }
+    transform(system -> getParticles(), 0, f ? glm::inverse(world) : world);
+}
+
+bool OBDParticleSystem::getFollow() {
+    return follow;
+}
+
 void OBDParticleSystem::update(f32 milliseconds) {
     if (milliseconds > 0) time += milliseconds;
     const i32 now = (i32) time;
@@ -68,13 +98,8 @@ void OBDParticleSystem::update(f32 milliseconds) {
     if (emiter != nullptr) {
         const size_t old = particles.size();
         emiter -> emit(now, lastUpdate, particles);
-        const glm::mat4 world = getWorldMatrix();
-        for (size_t i = old; i < particles.size(); i++) {
-            TParticle *p = particles[i];
-            p -> setPosition(glm::vec3(world * glm::vec4(p -> getPosition(), 1)));
-            p -> setStartDirection(glm::mat3(world) * p -> getStartDirection());
-            p -> setDirection(glm::mat3(world) * p -> getDirection());
-        }
+        // They are born in the coordinates of the system
+        if (!follow) transform(particles, old, getWorldMatrix());
     }
 
     particles.erase(std::remove_if(particles.begin(), particles.end(), [now](TParticle *p) {
@@ -89,8 +114,8 @@ void OBDParticleSystem::update(f32 milliseconds) {
 
     for (size_t i = 0; i < particles.size(); i++) {
         // The new ones may have been born after the last update
-        const i32 elapsed = now - std::max(lastUpdate, particles[i] -> getStartTime());
-        particles[i] -> setPosition(particles[i] -> getPosition() + particles[i] -> getDirection() * (f32) elapsed);
+        const f32 seconds = (now - std::max(lastUpdate, particles[i] -> getStartTime())) / 1000.0f;
+        particles[i] -> setPosition(particles[i] -> getPosition() + particles[i] -> getVelocity() * seconds);
     }
     lastUpdate = now;
 }
