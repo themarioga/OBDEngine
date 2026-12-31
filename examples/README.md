@@ -31,7 +31,7 @@ Se ejecutan desde esta carpeta, porque las rutas de los datos son relativas. Se 
 | `07_terrain` | Terreno desde un mapa de alturas, altura en un punto y punto bajo el ratón |
 | `08_picking` | Seleccionar objetos y animaciones con el ratón |
 | `09_skybox` | Cielo con seis imágenes |
-| `10_billboards` | Barras de vida orientadas a la cámara |
+| `10_billboards` | Barras de vida orientadas a la cámara, que siguen a sus unidades |
 | `11_images` | Imágenes en pantalla y paso de coordenadas del mundo a la pantalla |
 | `12_shaders` | Shaders propios para una parte de la escena, con uniforms propios |
 | `13_resources` | Escena en JSON, carga de modelos en otro hilo y cómo liberarlos |
