@@ -2566,10 +2566,14 @@ static void brokenFiles() {
 		CHECK(load(start + line + "\nf 1 2 3\n", path).find(path + ":7: ") == 0);
 	}
 	for (std::string good : {"f 1 2 3", "f -3 -2 -1", "f 1/1 2/1 3/1", "f 1//1 2//1 3//1", "f 1/1/1 2/1/1 3/1/1", "f 1/ 2/ 3/", "f  1\t2  3 # face",
-		"vt 0.5\nf 1/2 2/2 3/2", "v 0 0 0 1 1 1\nf 1 2 4 3"}) {
+		"vt 0.5\nf 1/2 2/2 3/2", "v 0 0 0 1 1 1\nf 1 2 4 3", "f 1 2 \\\n3", "f \\\n1 2\\\n 3", "f 1 2 \\\r\n3\r", "v 1 \\\n1 1\nf 1 2 4",
+		"f 1 2 3 \\"}) {
 		CHECK(load(start + good + "\n", path) == "");
 	}
 	CHECK(messages.str().find("Aviso") == std::string::npos);
+	// The lines that go on in the next one also count. A comment does not go on
+	CHECK(load(start + "f 1 2 \\\n3\n# C:\\models\\\nf 1 2 9\n", path).find(path + ":10: ") == 0);
+	CHECK(load(start + "f 1 2 3\nf 1 \\\n2 \\\n9\n", path).find(path + ":8: ") == 0);
 	CHECK(load(start + "f 1 2 3\nf 1 2\nf 1\nf\n", path) == "" && messages.str().find("tiene 3 caras") != std::string::npos);
 
 	// In a material they are warnings
@@ -2586,8 +2590,8 @@ static void brokenFiles() {
 	CHECK(warnings == 5 && messages.str().find(mtl + ":3: ") != std::string::npos);
 
 	// Files with random changes: they are loaded, or it is an OBDError
-	const std::string random[] = {start + "usemtl x\nf 1/1/1 2/1/1 3/1/1\nf 1 2 3\ng b\nusemtl y\nf -3//1 -2//1 -1//1\n",
-		"newmtl a\nKa 1 1 1\nKd 1 0.5 0\nKs 0 0 0\nNs 10\nNi 1\nd 1\nillum 2\nmap_Kd t.png\nnewmtl b\nd -halo 0.5\n"};
+	const std::string random[] = {start + "usemtl x\nf 1/1/1 2/1/1 3/1/1\nf 1 2 3\ng b\nusemtl y\nf -3//1 -2//1 \\\n-1//1\n",
+		"newmtl a\nKa 1 1 1\nKd 1 0.5 0\nKs 0 0 0\nNs 10\nNi 1\nd 1\nillum 2\nmap_Kd t.png\nnewmtl b\nd -halo 0.5\nmap_d -s 2 2 2 -clamp on \"a\\b c.png\"\nmap_Ks -mm 0 1 t.png\n"};
 	std::mt19937 dice(7);
 	int right = 0;
 	for (int i = 0; i < 2000; i++) {
@@ -2595,7 +2599,7 @@ static void brokenFiles() {
 		for (int k = dice() % 4; k >= 0; k--) {
 			const size_t at = dice() % text.size();
 			switch (dice() % 4) {
-				case 0: text[at] = "0123456789-/ .#ex\n"[dice() % 18]; break;
+				case 0: text[at] = "0123456789-/ .#ex\n\\\""[dice() % 20]; break;
 				case 1: text.erase(at, 1 + dice() % 5); break;
 				case 2: text.insert(at, std::to_string((int) dice())); break;
 				case 3: text[at] = dice() % 256; break;
@@ -2619,6 +2623,36 @@ static void brokenFiles() {
 	CHECK(error.find(path + ":7: ") != std::string::npos);
 	s.end();
 	std::cerr.rdbuf(previous);
+}
+
+// The name of a texture can have options before, quotes, and the folders of Windows
+static void textureNames() {
+	std::stringstream messages;
+	std::streambuf *previous = std::cerr.rdbuf(messages.rdbuf());
+	struct { const char *line, *path; bool warning; } lines[] = {
+		{"t.png", "build/t.png", false}, {"a b.png", "build/a b.png", false}, {"  t.png  ", "build/t.png", false},
+		{"-clamp on t.png", "build/t.png", false}, {"-s 2 2 2 t.png", "build/t.png", true}, {"-s 2 2.png", "build/2.png", true},
+		{"-o 1 -clamp on -bm 0.5 -mm 0 1 my file.png", "build/my file.png", true}, {"-imfchan r t.png", "build/t.png", true},
+		{"-mine.png", "build/-mine.png", false}, {"sub\\deep\\t.png", "build/sub/deep/t.png", false}, {"\"a b.png\"", "build/a b.png", false},
+		{"/data/t.png", "/data/t.png", false}, {"C:\\data\\t.png", "C:/data/t.png", false},
+		{"", "", true}, {"-s 1 1 1", "", true}, {"-clamp", "", true},
+	};
+	for (auto &l : lines) {
+		messages.str("");
+		std::ofstream("build/textures.mtl") << "newmtl a\nmap_d " << l.line << "\n";
+		ResourceMTL m;
+		m.load("build/textures.mtl");
+		CHECK(m.getResource()->at("a")->alphaTextureMap == l.path);
+		CHECK((messages.str().find("build/textures.mtl:2: ") != std::string::npos) == l.warning);
+	}
+	std::cerr.rdbuf(previous);
+
+	for (auto &l : std::map<std::string, std::string>{{"sub\\a.mtl", "build/sub/a.mtl"}, {"\"a b.mtl\"", "build/a b.mtl"}, {"/data/a.mtl", "/data/a.mtl"}}) {
+		std::ofstream("build/library.obj") << "mtllib " << l.first << "\nv 0 0 0\nv 1 0 0\nv 0 1 0\no a\nf 1 2 3\n";
+		ResourceOBJ o;
+		o.load("build/library.obj");
+		CHECK(o.getDefaultMaterialPath() == l.second);
+	}
 }
 
 // A file written in Windows gives the same as in Linux
@@ -2944,7 +2978,7 @@ int main(int argc, char **argv) {
 		{"openglObjects", openglObjects}, {"resourcesDieWithEngine", resourcesDieWithEngine}, {"programs", programs}, {"repeatedPrograms", repeatedPrograms},
 		{"lights", lights}, {"lightsInOtherPrograms", lightsInOtherPrograms}, {"materialUploads", materialUploads}, {"frustumBoxes", frustumBoxes}, {"culling", culling}, {"instancing", instancing}, {"programKinds", programKinds}, {"matrices", matrices}, {"sorting", sorting}, {"sortingLimits", sortingLimits}, {"asyncLoads", asyncLoads}, {"asyncTextures", asyncTextures}, {"failedLoads", failedLoads},
 		{"selection", selection}, {"selectionBelow", selectionBelow}, {"windowSize", windowSize}, {"videoSpeed", videoSpeed}, {"animationSpeed", animationSpeed}, {"lightCapacity", lightCapacity}, {"transparentOrder", transparentOrder}, {"released", released}, {"mixedOrder", mixedOrder}, {"pixels", pixels}, {"geometry", geometry}, {"opacity", opacity}, {"selectionShaded", selectionShaded}, {"selectionMoved", selectionMoved}, {"selectionRandom", selectionRandom}, {"selectionAnimation", selectionAnimation}, {"manyLoads", manyLoads}, {"replacedTextures", replacedTextures}, {"spots", spots}, {"registered", registered}, {"end", end}, {"errors", errors}, {"particleLife", particleLife}, {"particleAffectors", particleAffectors},
-		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
+		{"materialNames", materialNames}, {"shaderKinds", shaderKinds}, {"repeatedNames", repeatedNames}, {"brokenFiles", brokenFiles}, {"attachedLights", attachedLights}, {"windowsFiles", windowsFiles}, {"textureNames", textureNames}, {"withoutMaterials", withoutMaterials}, {"paths", paths}, {"ownPrograms", ownPrograms}, {"selectionTerrain", selectionTerrain}, {"oldUnits", oldUnits}, {"materialDefaults", materialDefaults}, {"wrongNames", wrongNames},
 	};
 	if (argc != 2) return 2;
 	if (std::string(argv[1]) == "--list") {

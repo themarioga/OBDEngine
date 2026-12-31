@@ -114,7 +114,8 @@ class OBDEngine {
          * 
          * @param id
          * @param path
-         * @param wether or not it should automatically.
+         * @param autoload whether to load the textures of its materials too. If not, it has no textures until the
+         * application calls loadObjectTexturesFromMTL
          * @return OBDObject* 
          */
         OBDObject* createObject(u32, std::string, bool);
@@ -125,8 +126,8 @@ class OBDEngine {
          * @param parent
          * @param id
          * @param path
-         * @param wether or not it should load automatically
-         * @return OBDMesh* 
+         * @param autoload as in the previous one
+         * @return OBDObject* 
          */
         OBDObject* createObject(OBDSceneNode*, u32, std::string, bool);
 

@@ -461,6 +461,21 @@ namespace NAMESPACE
 			return true;
 		}
 
+		// The name of a file as this system understands it: without quotes around it, and with / between the folders
+		inline std::string fileName(std::string name)
+		{
+			if (name.size() >= 2 && name.front() == '"' && name.back() == '"')
+				name = name.substr(1, name.size() - 2);
+			std::replace(name.begin(), name.end(), '\\', '/');
+			return name;
+		}
+
+		// If it does not depend on the folder of the file that names it
+		inline bool isAbsolute(const std::string &path)
+		{
+			return !path.empty() && (path[0] == '/' || (path.size() > 2 && path[1] == ':' && path[2] == '/'));
+		}
+
 		// After the first word of a line
 		inline const char *afterToken(const std::string &line)
 		{
@@ -541,14 +556,29 @@ namespace NAMESPACE
 			#endif
 
 			std::string curline;
-			size_t line = 0;
+			// The current line, and how many have been read: a line can go on in the next ones
+			size_t line = 0, read = 0;
+			std::string more;
 			auto fail = [&](const std::string &what) {
 				throw LoadError(Path + ":" + std::to_string(line) + ": " + what + ": '" + curline + "'");
 			};
 			while (algorithm::readLine(file, curline))
 			{
-				line++;
+				line = ++read;
 				const std::string token = algorithm::firstToken(curline);
+
+				// Only where there are numbers: a comment or a name can end in a folder of Windows
+				if (!curline.empty() && curline.back() == '\\' && (token == "v" || token == "vt" || token == "vn" || token == "f"))
+				{
+					while (!curline.empty() && curline.back() == '\\')
+					{
+						curline.back() = ' ';
+						if (!algorithm::readLine(file, more))
+							break;
+						read++;
+						curline += more;
+					}
+				}
 
 				#ifdef OBJL_CONSOLE_OUTPUT
 				if ((outputIndicator = ((outputIndicator + 1) % outputEveryNth)) == 1)
@@ -748,13 +778,15 @@ namespace NAMESPACE
 				{
 					// Generate LoadedMaterial
 
+					const std::string library = algorithm::fileName(algorithm::tail(curline));
+
 					// Generate a path to the material file
 					std::vector<std::string> temp;
 					algorithm::split(Path, temp, "/");
 
 					pathToMaterial = "";
 
-					if (temp.size() != 1)
+					if (temp.size() != 1 && !algorithm::isAbsolute(library))
 					{
 						for (int i = 0; i < temp.size() - 1; i++)
 						{
@@ -763,7 +795,7 @@ namespace NAMESPACE
 					}
 
 
-					pathToMaterial += algorithm::tail(curline);
+					pathToMaterial += library;
 
 					#ifdef OBJL_CONSOLE_OUTPUT
 					std::cout << std::endl << "- find materials in: " << pathToMaterial << std::endl;
@@ -839,6 +871,14 @@ namespace NAMESPACE
 			// Without one of its values, a material can be used: it keeps the default one
 			auto warn = [&]() {
 				warnings.push_back(path + ":" + std::to_string(line) + ": no se entiende '" + curline + "'");
+			};
+			auto readTexture = [&](std::string &name) {
+				bool changes;
+				name = ReadTexture(curline, changes);
+				if (name.empty())
+					warn();
+				else if (changes)
+					warnings.push_back(path + ":" + std::to_string(line) + ": se ignoran las opciones de la textura '" + name + "'");
 			};
 			while (algorithm::readLine(file, curline))
 			{
@@ -935,32 +975,32 @@ namespace NAMESPACE
 				// Ambient Texture Map
 				if (algorithm::firstToken(curline) == "map_Ka")
 				{
-					tempMaterial.map_Ka = algorithm::tail(curline);
+					readTexture(tempMaterial.map_Ka);
 				}
 				// Diffuse Texture Map
 				if (algorithm::firstToken(curline) == "map_Kd")
 				{
-					tempMaterial.map_Kd = algorithm::tail(curline);
+					readTexture(tempMaterial.map_Kd);
 				}
 				// Specular Texture Map
 				if (algorithm::firstToken(curline) == "map_Ks")
 				{
-					tempMaterial.map_Ks = algorithm::tail(curline);
+					readTexture(tempMaterial.map_Ks);
 				}
 				// Specular Hightlight Map
 				if (algorithm::firstToken(curline) == "map_Ns")
 				{
-					tempMaterial.map_Ns = algorithm::tail(curline);
+					readTexture(tempMaterial.map_Ns);
 				}
 				// Alpha Texture Map
 				if (algorithm::firstToken(curline) == "map_d")
 				{
-					tempMaterial.map_d = algorithm::tail(curline);
+					readTexture(tempMaterial.map_d);
 				}
 				// Bump Map
 				if (algorithm::firstToken(curline) == "map_Bump" || algorithm::firstToken(curline) == "map_bump" || algorithm::firstToken(curline) == "bump")
 				{
-					tempMaterial.map_bump = algorithm::tail(curline);
+					readTexture(tempMaterial.map_bump);
 				}
 			}
 
@@ -990,6 +1030,44 @@ namespace NAMESPACE
 		std::vector<std::string> warnings;
 
 	private:
+		// The name of the image of a texture, without the options before it. They are not supported: changes says
+		// whether some of them should be seen
+		static std::string ReadTexture(const std::string &curline, bool &changes)
+		{
+			// Values of each option. The ones with -1 have from one to three numbers
+			static const struct { const char *name; int values; bool changes; } options[] = {
+				{"-blendu", 1, false}, {"-blendv", 1, false}, {"-clamp", 1, false}, {"-texres", 1, false}, {"-bm", 1, false}, {"-boost", 1, false},
+				{"-cc", 1, true}, {"-imfchan", 1, true}, {"-mm", 2, true}, {"-o", -1, true}, {"-s", -1, true}, {"-t", -1, true}
+			};
+			changes = false;
+			std::string rest = algorithm::tail(curline);
+			for (bool found = true; found && !rest.empty() && rest[0] == '-';)
+			{
+				found = false;
+				const std::string word = algorithm::firstToken(rest);
+				for (auto &option : options)
+				{
+					if (word != option.name)
+						continue;
+					found = true;
+					changes |= option.changes;
+					rest = algorithm::tail(rest);
+					for (int i = 0; i < option.values; i++)
+						rest = algorithm::tail(rest);
+					for (int i = 0; i < 3 && option.values < 0; i++)
+					{
+						const char *text = rest.c_str();
+						float number;
+						if (!algorithm::readNumber(text, number))
+							break;
+						rest = algorithm::tail(rest);
+					}
+					break;
+				}
+			}
+			return algorithm::fileName(rest);
+		}
+
 		// Three numbers, or one for the three. The ones with a name (spectral, xyz) are not supported
 		static bool ReadColor(const std::string &curline, Vector3 &color)
 		{

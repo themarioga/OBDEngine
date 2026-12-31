@@ -3,6 +3,10 @@
 #define NAMESPACE mtl_objl
 #include <objloader/OBJ_Loader.h>
 
+static std::string inFolder(const std::string &folder, const std::string &name) {
+	return mtl_objl::algorithm::isAbsolute(name) ? name : folder + name;
+}
+
 ResourceMTL::ResourceMTL() {
 	materialArray = new std::map<std::string, ResourceMaterial*>();
 }
@@ -43,10 +47,10 @@ void ResourceMTL::load(const char *path) {
         tempMat -> opticalDensity = curMat.Ni;
         tempMat -> dissolve = curMat.d;
         tempMat -> illumination = curMat.illum;
-        if (curMat.map_Kd != "") tempMat -> diffuseTextureMap = ret+curMat.map_Kd;
-        if (curMat.map_Ka != "") tempMat -> ambientOclusionsTextureMap = ret+curMat.map_Ka;
-        if (curMat.map_Ks != "") tempMat -> specularTextureMap = ret+curMat.map_Ks;
-        if (curMat.map_d != "") tempMat -> alphaTextureMap = ret+curMat.map_d;
+        if (curMat.map_Kd != "") tempMat -> diffuseTextureMap = inFolder(ret, curMat.map_Kd);
+        if (curMat.map_Ka != "") tempMat -> ambientOclusionsTextureMap = inFolder(ret, curMat.map_Ka);
+        if (curMat.map_Ks != "") tempMat -> specularTextureMap = inFolder(ret, curMat.map_Ks);
+        if (curMat.map_d != "") tempMat -> alphaTextureMap = inFolder(ret, curMat.map_d);
         
         // Only the first material with a given name is kept
         if (!materialArray->insert(std::pair<std::string, ResourceMaterial*>(curMat.name, tempMat)).second) {

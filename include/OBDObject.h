@@ -36,7 +36,7 @@ class OBDObject : public OBDSelectable {
         /**
          * @brief Replace all the materials with the ones of a file that have the same name. If the textures of the
          * object were loaded, with createObject or OBDEngine::loadObjectTexturesFromMTL, the new ones are loaded in the
-         * same way
+         * same way. If they were not, the new ones have no textures until loadObjectTexturesFromMTL is called
          * 
          * @param mtl 
          */
